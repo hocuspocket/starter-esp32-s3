@@ -30,6 +30,15 @@ These files are optional in a fork. A fork may use its own maintainers and repor
 
 The platform's own code has no fixed place, because platforms differ. In this starter it is `firmware/` and `runtime/`.
 
+## Automation files
+
+`.github/workflows/` holds GitHub Actions workflows. `.github/dependabot.yml`
+sets dependency update rules. `.devcontainer/` holds the development container
+and `.devcontainer/.nvmrc`, the Node version shared with CI. These paths are
+optional in a fork. When present, the two folders must be directories and the
+configuration paths must be files. A fork that keeps `test.yml` must also keep
+its Node version file.
+
 ## A game is one folder
 
 | File | What it is |

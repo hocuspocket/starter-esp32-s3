@@ -1,0 +1,51 @@
+name: Dependabot auto-merge
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  enable-auto-merge:
+    name: Enable test tool auto-merge
+    permissions:
+      contents: write # GitHub needs this to merge the approved head commit.
+      pull-requests: write # Enable auto-merge on the matching pull request.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.user.id == 49699333 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # This job checks out and runs no repository code.
+      - name: Read verified Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - name: Enable auto-merge for the test and lint group
+        if: >-
+          steps.metadata.outputs.dependency-group == 'test-and-lint' &&
+          steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+          steps.metadata.outputs.dependency-names == 'playwright'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Metadata verifies the first commit. Refuse extra commits or other paths.
+          gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/commits" |
+            jq -e --arg head "$PR_HEAD" 'add | length == 1 and
+              .[0].sha == $head and .[0].author.login == "dependabot[bot]" and
+              .[0].commit.verification.verified == true' > /dev/null
+          gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/files" |
+            jq -e 'add | length > 0 and all(.[];
+              .status == "modified" and
+              (.filename == "package.json" or .filename == "package-lock.json"))' > /dev/null
+          gh pr merge "$PR_NUMBER" --auto --squash --match-head-commit "$PR_HEAD"
