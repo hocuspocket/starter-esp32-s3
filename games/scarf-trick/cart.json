@@ -4,5 +4,6 @@
   "tagline": "The rabbit runs, the scarf follows",
   "by": ["komsky"],
   "made_with": ["Claude (Anthropic), in Claude Code"],
+  "license": "MIT-0",
   "console_spec": 1
 }

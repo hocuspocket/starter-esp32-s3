@@ -18,7 +18,8 @@ A Hocus Pocket starter is a repository for one platform that a person forks to m
 | `hocus.json` | tools and the portal | what the repository holds (below) |
 | `index.html` | players | the page that plays the games in a browser |
 | `CREDITS.md` | everyone | who and what made it, models included |
-| `LICENSE` | everyone | the licence. Needed before the repository is shared |
+| `LICENSE`, `NOTICE` | everyone | the licence of the console's code, and the notice that goes with it. A fork keeps both |
+| `LICENSES/` | everyone | the texts of the other licences used in the repository, each under its short name |
 | `package.json` | tools | `npm test` is the one command that proves the repository |
 
 The platform's own code has no fixed place, because platforms differ. In this starter it is `firmware/` and `runtime/`.
@@ -43,6 +44,7 @@ Anything else in the folder is ignored by the builds.
   "tagline": "The rabbit runs, the scarf follows",
   "by": ["komsky"],
   "made_with": ["Claude (Anthropic), in Claude Code"],
+  "license": "MIT-0",
   "console_spec": 1
 }
 ```
@@ -54,7 +56,7 @@ Anything else in the folder is ignored by the builds.
 | `by` | who made it: names or handles |
 | `made_with` | the models and tools that made it. An empty list means it was made by hand. The key is required, so that every game says |
 | `console_spec` | the console spec the game is written for |
-| `licence` | the game's licence. Needed before the game is shared |
+| `license` | the game's licence, by its short name in the SPDX list, with the key spelled as in `package.json`. The game's owner chooses it. Needed before the game is shared (Licences, below) |
 | `build` | optional settings for the compiler (`tools/jsc/README.md`) |
 
 ## hocus.json
@@ -95,11 +97,29 @@ So a fork that only adds games changes nothing outside `games/`, `firmware/cartr
 
 Hocus Pocket is built with AI models and is proud of it. That is why `made_with` is required on every game and `CREDITS.md` names models beside people. A game made by hand says so with an empty list.
 
+## Licences
+
+The console's code is under Apache-2.0. `LICENSE` is its text, and `NOTICE` goes with it. A fork carries that code, so it keeps both files.
+
+A game belongs to whoever made it, and so does the C that the compiler writes from it. `license` in the game's `cart.json` names the licence its owner chose, and covers everything in the game's folder. The choice is the owner's. An AI agent asks, and leaves the key out until it has an answer.
+
+A game is not shared without a licence. One that is shared in the open carries one of three, and the text of the licence is in the repository:
+
+| `license` | What it asks of a copy | Where its text is |
+|---|---|---|
+| `MIT-0` | nothing | `LICENSES/MIT-0.txt`, which the starter has |
+| `MIT` | that the notice stays | `games/<id>/LICENSE`, with the owner's name in it |
+| `Apache-2.0` | that the licence and the notices stay, and that a changed file says so | `LICENSE` |
+
+The sample games here carry `MIT-0`, so that a game which began as a copy of one has no conditions on it.
+
+Nothing here stops an owner keeping a game closed, or selling it: the console's licence allows both. Such a game is not shared in the open, and the check below is not for it.
+
 ## Checking
 
 ```
 node tools/check-layout.js            the places, the manifest, every game's folder and card
-node tools/check-layout.js --share    also a LICENSE, and a licence named for each game
+node tools/check-layout.js --share    also LICENSE and NOTICE, and for each game a licence and its text
 node tools/check-spellbook.js         the sample game in the Spellbook, built from the document and replayed
 ```
 
