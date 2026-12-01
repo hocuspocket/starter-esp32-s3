@@ -1,0 +1,110 @@
+name: Build a fork and publish Pages
+on:
+  workflow_call:
+permissions: {}
+# M1 publishes the fork's own code. M6 adds a released console, isolated game
+# data and hostile fixtures before fork firmware can be called verified.
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: read
+    steps:
+      - name: Check the Pages source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo 'Actions is enabled: this job is running.'
+          echo 'If no run appears on a fresh fork: open Actions and click "I understand my workflows, go ahead and enable them".'
+          if ! source=$(gh api "repos/$GH_REPO/pages" --jq .build_type); then
+            echo '::error::Pages is missing or inaccessible. Open Settings > Pages > Build and deployment > Source, then select GitHub Actions. Re-run Publish. If already selected, check repository and organisation Pages policy.'
+            exit 1
+          fi
+          if [ "$source" != workflow ]; then
+            echo '::error::Pages uses a branch. Open Settings > Pages > Build and deployment > Source, then select GitHub Actions. Re-run Publish.'
+            exit 1
+          fi
+
+  firmware:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [es3n28p, devkitc]
+    container:
+      image: espressif/idf@sha256:IDF_DIGEST_PENDING
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Compile the fork without a write token or identity token
+        env:
+          BOARD: ${{ matrix.board }}
+        run: |
+          npm run firmware -- --board "$BOARD"
+          node tools/build-site.js --firmware-only --firmware "firmware/build-$BOARD" --out package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fork-firmware-${{ matrix.board }}
+          path: package/
+          if-no-files-found: error
+          retention-days: 7
+
+  site:
+    needs: firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: fork-firmware-*
+          path: packages
+      - name: Build the playable site and firmware manifests
+        run: |
+          node tools/build-site.js --verify-firmware packages/fork-firmware-es3n28p
+          node tools/build-site.js --verify-firmware packages/fork-firmware-devkitc
+          node tools/build-site.js --out _site --firmware packages/fork-firmware-es3n28p/firmware/es3n28p --firmware packages/fork-firmware-devkitc/firmware/devkitc
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+          include-hidden-files: true
+
+  deploy:
+    needs: site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # The only step uses a pinned action. No fork code runs in this job.
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment
