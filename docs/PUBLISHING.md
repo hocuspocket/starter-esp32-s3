@@ -45,7 +45,7 @@ before writing it belong to the install work. No script is loaded from a CDN.
 | `Pages is missing or inaccessible` | Set Settings > Pages > Build and deployment > Source to GitHub Actions. If it is already set, check that repository and organisation policy allow Pages. The workflow cannot distinguish those policies from a missing site. |
 | `Pages uses a branch` | Change that same Source setting to GitHub Actions, then re-run Publish. |
 | The reusable workflow cannot be found | Check the released tag in `publish.yml`. `v0` is a bootstrap marker, not a release promised to exist. |
-| The container image cannot be pulled | The maintainer must replace `IDF_DIGEST_PENDING` with the agreed ESP-IDF image digest. |
+| The container image cannot be pulled | The ESP-IDF image is pinned by its digest in the organisation's workflow. If that digest has gone from Docker Hub, the maintainer pins a current one. Report it in the starter's tracker. |
 | A game does not compile, or a golden differs | Read the named game and line in the log. Follow [Building firmware](BUILDING-FIRMWARE.md). Publishing stops until the checks pass. |
 | `hash mismatch` or `archive hash mismatch` | A file differs from the build's record. Do not bless it. Re-run the build and investigate if it repeats. |
 | `built partition table differs` or `firmware exceeds its partition` | The firmware metadata or size is wrong. Rebuild from the matching partition table and fix the size before publishing. |

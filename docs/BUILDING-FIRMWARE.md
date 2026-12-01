@@ -254,3 +254,114 @@ else in the repository is edited by hand (`docs/STANDARD.md`).
 Not yet in the compiler: `switch`, inline functions in per-tick code, lookups
 by name, arrays that `splice`. A game that needs one of them waits for the
 compiler or is written without it.
+
+
+## The USB bench rig
+
+The bench rig and development tape mode were made with GPT-6 in Codex.
+The first flash and all physical checks still belong to the owner. No board
+was attached during this work. From the repository root:
+
+```
+tools/hil.sh --dry-run
+tools/hil.sh --port /dev/ttyACM0 --board es3n28p
+tools/hil.sh scarf-trick --tape --port /dev/ttyACM0 --no-flash
+tools/hil.sh curtain-call --tape --port /dev/ttyACM0 --no-flash
+```
+
+Use `--board devkitc` for the DevKitC. Without `--port`, the script looks
+for one `/dev/ttyACM*` or `/dev/cu.usbmodem*` device. With several it asks
+which to use. Close the serial pad and any monitor before running it.
+`--no-flash` requires a development build already on the board.
+
+With no arguments it checks the generated cartridges, creates reference
+pictures, copies the firmware into a fresh temporary directory and builds
+with `CONFIG_HOCUS_TAPE=y`. The ordinary release build directories and
+configurations stay separate. It flashes, waits up to 30 seconds for the
+development handshake, freezes the menu at post-boot tick 141, captures it,
+then starts Scarf Trick with an empty RAM save and captures its title before
+the first update. It sends the existing serial pad's shot bit and reads the
+result with `board-shot.py`. Finally it ends tape mode and restarts the shell.
+
+The browser wheel and the device card menu are different designs. The menu
+reference comes from the shared C shell in the host emulator, with the same
+compiled slots. It has no keyboard note, sleep hint or battery overlay.
+It is a repeatable post-boot frame, not a photograph timed against boot.
+The title reference comes from the real JavaScript shim through
+`tools/sim-common.js`, as `tools/shot.js` does, with text enabled, at native
+320 by 240 size. It draws immediately after creation without feeding a tick.
+Both images use the device's RGB565 precision: red and blue lose three low
+bits and green loses two. All resulting RGB bytes must match. There is no
+pixel tolerance. The script header describes this boundary too.
+
+With `<id> --tape`, each tick waits for an acknowledgement. The final pixel
+roll and state roll must equal `games/<id>/golden.json`. The last scheduled
+frame must also equal the JavaScript reference in RGB565. A long tape can
+take several minutes over USB. Every 600 acknowledged ticks prints progress.
+The tape is the clock, and nothing advances while the host waits.
+
+Exit 0 means all comparisons passed. Exit 1 means a comparison failed and
+names the screen or rolls. Exit 2 means the board, a tool or setup failed.
+A printed temporary directory keeps the serial captures, reference and board
+PNGs, and difference PNGs. A difference picture marks changed pixels in
+magenta. A roll mismatch may have an equal last picture if an earlier frame
+or state differed. `hash.txt` keeps the board's reply and the golden.
+`--dry-run` prints commands with `/tmp/hocus-hil.DRY-RUN` and `/dev/BOARD`
+as placeholders where needed. It creates no directory, opens no port and
+runs no build.
+
+For checks without hardware:
+
+```
+node tools/hil/test.js
+python3 -B tools/hil/serial-test.py
+shellcheck tools/hil.sh
+npm test
+```
+
+The first builds the shared parser, feeds both real tapes and compares their
+rolls, then tests invalid input, sequence errors, D, sparse draws and restart.
+It also compiles the parser without the flag and checks that the object has
+no tape symbols or protocol strings. It checks that the development binary
+does contain `tape_byte`. It is included in `npm test`. The Python check
+runs the serial client through a pseudo-terminal connected to that C parser.
+It tests still pictures, a tape, a changed palette and an incomplete capture.
+It cannot test the board's USB driver or task scheduling.
+
+A release check with ESP-IDF must also inspect the actual outputs:
+
+```
+python3 -B tools/hil/check-release.py <release-build-directory> <development-build-directory>
+```
+
+With the
+ESP-IDF environment active, use `xtensa-esp-elf-nm` on `hocuspocket.elf` and
+`strings` on `hocuspocket.bin`: no `tape_byte`, `tape_active`,
+`hal_input_tape_byte` or `TAPE READY 1` may appear in a build with
+`CONFIG_HOCUS_TAPE` off. The development outputs must contain them. Check a
+fresh release configuration, since defaults do not override an existing
+saved configuration.
+
+Still to prove on a board: flashing and boot, native USB enumeration and
+flow control, FreeRTOS queue hand-off, the absence of extra ticks during
+long host pauses, physical buttons being ignored during replay, sound being
+muted, NVS saves surviving replay, both sample tapes matching, the RGB565
+capture matching the panel, and normal play after `end` or reset. Run the
+commands above, pause a manual tape between repeated `@hash count` requests,
+press buttons during the pause, and check an existing best score after exit.
+Repeat the flash and comparisons on the other supported board before
+claiming both have passed. These tests do not measure display frame rate,
+update or draw budgets, audio quality, battery behaviour or SD streaming.
+
+Documentation checked on 2026-12-01:
+
+- Espressif's [build system guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/build-system.html#custom-sdkconfig-defaults)
+  says, "Files listed first will be applied first." It also says defaults
+  apply to a new configuration or values not yet set. The rig therefore uses
+  a fresh configuration and lists its development defaults last.
+- Espressif's [configuration reference](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/kconfig-reference.html)
+  says, "option names are prefixed with `CONFIG_`". `HOCUS_TAPE` in the local
+  Kconfig therefore guards the C path as `CONFIG_HOCUS_TAPE`.
+- Those stable pages identified themselves as v6.1.1 when fetched. This
+  starter and the installed toolchain used here remain on v6.0.2, as the
+  earlier setup instructions specify. No toolchain version changed here.

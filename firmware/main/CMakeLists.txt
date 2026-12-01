@@ -13,3 +13,8 @@ idf_component_register(
 # Cartridges written by tools/jsc carry JavaScript's integer wrap: two's complement
 # overflow is defined for them, as it is in the JavaScript they come from.
 set_source_files_properties(${HOCUS_CART_WRAPV} PROPERTIES COMPILE_OPTIONS "-fwrapv")
+
+# Keep the tape parser and all protocol strings out of release builds.
+if(CONFIG_HOCUS_TAPE)
+    target_sources(${COMPONENT_LIB} PRIVATE "../console/tape.c")
+endif()
