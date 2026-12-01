@@ -2,3 +2,10 @@ Hocus Pocket starter for ESP32-S3
 Copyright 2026 The Hocus Pocket authors
 
 The people and the AI models that made this software are named in CREDITS.md.
+
+Archivo Black in fonts/ is by The Archivo Black Project Authors.
+Its SIL Open Font License 1.1 is in LICENSES/OFL-ArchivoBlack.txt.
+IBM Plex Mono and IBM Plex Sans in fonts/ are copyright 2017 IBM Corp.,
+with Reserved Font Name "Plex". Their SIL Open Font License 1.1 texts are
+in LICENSES/OFL-IBMPlexMono.txt and LICENSES/OFL-IBMPlexSans.txt.
+fonts/README.md records the sources and the WOFF2 conversion.

@@ -17,6 +17,7 @@ A Hocus Pocket starter is a repository for one platform that a person forks to m
 | `hardware/` | people | models to print, wiring, the parts list. Optional. If the folder exists, its `README.md` lists what is in it |
 | `hocus.json` | tools and the portal | what the repository holds (below) |
 | `index.html` | players | the page that plays the games in a browser |
+| `fonts/` | the page | local WOFF2 typefaces, with their sources and conversion in `fonts/README.md` |
 | `CREDITS.md` | everyone | who and what made it, models included |
 | `LICENSE`, `NOTICE` | everyone | the licence of the console's code, and the notice that goes with it. A fork keeps both |
 | `LICENSES/` | everyone | the texts of the other licences used in the repository, each under its short name |
@@ -86,6 +87,7 @@ Anything else in the folder is ignored by the builds.
 | `console_spec` | the console spec its runtime implements (`docs/CONSOLE-SPEC.md`) |
 | `starter_version` | the version of the starter this repository is, or was forked from |
 | `carts` | the games, in menu order |
+| `console_digest` | the lowercase SHA-256 recorded by `node tools/console-digest.js --write`, as defined below |
 
 ## Adding a game edits nothing else
 
@@ -98,6 +100,41 @@ A new game is a new folder and one more id in `carts`. `npm run carts` then writ
 | `firmware/cartridges/cart_list.cmake` | the firmware's build, for its source files |
 
 So a fork that only adds games changes nothing outside `games/`, `firmware/cartridges/`, `hocus.json`, `README.md` and `CREDITS.md`. Two things follow. A fork can take a newer starter without conflicts. And a check can tell a game from a change to the console by looking at which files differ.
+
+## The console digest
+
+`node tools/console-digest.js` prints one lowercase SHA-256. `--list` prints the paths that count, one per line. `--write` records the digest in `hocus.json`. `--check` compares the recorded value with the current digest and exits 1 if it is missing or stale. `npm test` runs the digest's fixture tests and `--check`. A game addition does not need a refresh. A console change does: track any new files first, then run `node tools/console-digest.js --write` and commit the result with the change.
+
+The file list comes from `git ls-files --stage -z` at the repository root. Untracked files, including ignored build output, never count. A tracked file still counts if an ignore rule later matches it. Every tracked file counts except these exact paths and directory prefixes:
+
+| Excluded | Why |
+|---|---|
+| `games/` | source games, assets, tapes, goldens and the generated `games/cart-list.js` |
+| `firmware/cartridges/` | compiled games and both generated `cart_list.h` and `cart_list.cmake` |
+| `shots/` | game pictures, even if a fork tracks them |
+| root `README.md` and `CREDITS.md` | adding a game edits both. Their whole contents are excluded, since game descriptions and credits have no fixed line format |
+
+All other paths count, including `.github/`, `.gitignore`, `package-lock.json`, the tools, fonts, licences, hardware and documentation. Excluding the README and credits means the digest makes no claim about either file. The catalogue must read those and the games separately. It must compute the digest with a trusted copy of this tool and compare with a released starter; a fork's own claimed value is not evidence.
+
+For `hocus.json` only, parse its UTF-8 JSON object, remove the two top-level keys `console_digest` and `carts`, and hash the UTF-8 bytes of `JSON.stringify` of the remaining object, with no indentation or final newline. Key order follows JavaScript's JSON rules; it is not sorted. Changes to any other key count. Formatting and line endings in this JSON file do not count because it is re-serialised.
+
+For every other included file, hash its working-tree bytes unchanged. Line endings are not normalised, so LF and CRLF produce different digests. Use a checkout that preserves the released bytes. Sort paths by their raw bytes, not by locale or Git's display quoting. For each path, append these fields to a manifest, without headings or separators between records:
+
+```
+path bytes NUL lowercase file SHA-256 in ASCII NUL executable flag in ASCII
+```
+
+The flag is one byte: `1` for Git index mode `100755`, or `0` for `100644`. It comes from the index so filesystem permission behaviour does not change the result. Stage a mode change before refreshing. The console digest is the SHA-256 of that complete manifest. Empty manifests use SHA-256 of zero bytes. The machine format handles spaces, newlines and non-ASCII path bytes; `--list` is a human display, not the manifest.
+
+An included missing file, unmerged index entry, symlink or submodule fails instead of giving a digest. A regular indexed file replaced by a symlink also fails. This avoids following paths outside the checkout or silently omitting a subtree. Excluded game paths are not inspected.
+
+Git documentation checked on 2026-12-01: [git-ls-files](https://git-scm.com/docs/git-ls-files) says `--stage` shows "mode bits, object name and stage number". Its `-z` option uses NUL termination and leaves paths unquoted. These are the fields and path bytes this tool reads.
+
+## Browser fonts
+
+`index.html` loads Archivo Black 400, IBM Plex Mono 400 and 600, and IBM Plex Sans 400, 500 and 600 from `fonts/`. No font stylesheet or file comes from another origin. `tools/smoke.js` opens the page from disk and fails on any request outside this checkout, naming its URL. It blocks outside requests, including WebSockets, and has no font exception.
+
+The page's prose uses Latin text. Its arrows and other symbols keep the original font fallback through the same Latin Unicode range in each `@font-face`. The files keep the upstream glyphs and metrics; `fonts/README.md` records the pinned sources, licences and conversion. The font licences are separate from the console and document licences.
 
 ## Made with AI, and saying so
 

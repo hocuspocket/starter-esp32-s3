@@ -4,9 +4,8 @@
      node tools/smoke.js          exit 1 on a failure; writes tools/smoke-*.png
 
    Opens index.html from file:// with ?dev and checks:
-   - nothing on the page throws or logs an error, and the page asks the network
-     for nothing but its typefaces (every request that leaves the disk is
-     stopped, and any other than the typefaces fails the run);
+   - nothing on the page throws or logs an error, and every resource, including
+     its typefaces, comes from this repository. Any outside request fails;
    - the pad: four face buttons in the console's diamond, and D reaching the
      shell from the keyboard and from the on-screen button;
    - every cartridge on the menu: it launches, the status line shows its title,
@@ -20,12 +19,17 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const { fileURLToPath } = require("url");
 const { chromium } = require("playwright");
 const SG = require("./sim-common.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const PAGE = "file://" + path.join(ROOT, "index.html");
-const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
+function localResource(url) {
+  if (!url.startsWith("file://")) return false;
+  const rel = path.relative(ROOT, fileURLToPath(url));
+  return rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
+}
 
 /* What each cartridge registers, read under node, so the page can be held to it. */
 const CARTS = require("./carts.js").all().map((cfg) => {
@@ -39,22 +43,24 @@ const CARTS = require("./carts.js").all().map((cfg) => {
 
   /* A page with nothing stored, the network stopped and every error collected. */
   async function open(query, init) {
-    const ctx = await browser.newContext({ viewport: { width: 1200, height: 950 }, deviceScaleFactor: 2 });
-    const p = await ctx.newPage();
-    await p.route(/^https?:/, (route) => {
-      const url = route.request().url();
-      if (!FONTS.test(url)) errs.push("the page asked the network for " + url);
-      return route.abort();
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 950 }, deviceScaleFactor: 2, serviceWorkers: "block" });
+    ctx.on("request", (request) => {
+      if (!localResource(request.url())) errs.push("outside request: " + request.url());
     });
+    await ctx.route("**/*", (route) => localResource(route.request().url()) ? route.continue() : route.abort());
+    await ctx.routeWebSocket("**/*", (socket) => {
+      errs.push("outside request: " + socket.url());
+      socket.close();
+    });
+    const p = await ctx.newPage();
     p.on("pageerror", (e) => errs.push("PAGE: " + e.message));
     p.on("console", (m) => {
       if (m.type() !== "error") return;
-      const from = (m.location() || {}).url || "";
-      if (FONTS.test(from) || /fonts\.g/.test(m.text())) return;          // the typefaces this test stopped
       errs.push("CONSOLE: " + m.text());
     });
     if (init) await p.addInitScript(init.fn, init.arg);
     await p.goto(PAGE + "?dev" + (query ? "&" + query : ""));
+    await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(2600);                                          // the boot screen
     return { ctx: ctx, p: p };
   }
