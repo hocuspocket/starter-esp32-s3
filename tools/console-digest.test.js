@@ -7,7 +7,7 @@ const os = require("os");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
 const { createHash } = require("crypto");
-const { digest, files } = require("./console-digest.js");
+const { digest, files, TEST_TOOL_PACKAGES } = require("./console-digest.js");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "console-digest-"));
 const env = { ...process.env };
@@ -27,7 +27,125 @@ function changes(name, bytes) {
   write(name, original);
   assert.equal(digest(root), before);
 }
+// Each mutation starts with fresh copies of the real package files in its own index.
+function mutation(name, same, edit, prepare = () => {}) {
+  test(name, () => {
+    const copy = fs.mkdtempSync(path.join(os.tmpdir(), "console-digest-mutation-"));
+    const read = (name) => JSON.parse(fs.readFileSync(path.join(copy, name), "utf8"));
+    const put = (name, value) => fs.writeFileSync(path.join(copy, name), JSON.stringify(value, null, 2) + "\n");
+    const update = (name, fn) => { const value = read(name); fn(value); put(name, value); };
+    const run = (...args) => spawnSync(process.execPath, [path.join(copy, "tools/console-digest.js"), ...args], { cwd: copy, env, encoding: "utf8" });
+    try {
+      for (const name of ["package.json", "package-lock.json", "hocus.json", "tools/console-digest.js",
+        ".github/workflows/dependabot-auto-merge.yml", "games/scarf-trick/game.js"]) {
+        fs.mkdirSync(path.dirname(path.join(copy, name)), { recursive: true });
+        fs.copyFileSync(path.join(__dirname, "..", name), path.join(copy, name));
+      }
+      prepare({ read, put, update, copy });
+      execFileSync("git", ["init", "--quiet"], { cwd: copy, env });
+      execFileSync("git", ["add", "."], { cwd: copy, env });
+      assert.equal(run("--write").status, 0);
+      const before = digest(copy);
+      edit({ read, put, update, copy });
+      execFileSync("git", ["add", "."], { cwd: copy, env });
+      if (same) assert.equal(digest(copy), before);
+      else assert.notEqual(digest(copy), before);
+      const checked = run("--check");
+      assert.equal(checked.status, same ? 0 : 1, checked.stderr);
+    } finally { fs.rmSync(copy, { recursive: true, force: true }); }
+  });
+}
 try {
+  test("test tools agree with Dependabot's group and merge guard", () => {
+    const dependabot = fs.readFileSync(path.join(__dirname, "../.github/dependabot.yml"), "utf8");
+    const groups = [...dependabot.matchAll(/^      test-and-lint:\n((?:        .*\n|\n)*)/gm)];
+    assert.equal(groups.length, 1, "expected one test-and-lint group");
+    const patterns = groups[0][1].match(/^        patterns:\n((?:          - .*\n)+)/m);
+    assert.ok(patterns, "expected explicit test-tool patterns");
+    assert.doesNotMatch(groups[0][1], /exclude-patterns:/);
+    const names = patterns[1].trim().split("\n").map((line) => line.trim().replace(/^- /, "").replace(/^['"]|['"]$/g, ""));
+    assert.deepEqual(names.sort(), [...TEST_TOOL_PACKAGES].sort());
+    const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows/dependabot-auto-merge.yml"), "utf8");
+    const guards = [...workflow.matchAll(/steps\.metadata\.outputs\.dependency-names\s*==\s*'([^']+)'/g)];
+    assert.equal(guards.length, 1, "expected one dependency-names merge guard");
+    assert.deepEqual(guards[0][1].split(",").map((name) => name.trim()).sort(), [...TEST_TOOL_PACKAGES].sort());
+  });
+  mutation("a Playwright-only update leaves the digest and CLI check unchanged", true, ({ update }) => {
+    update("package.json", (pkg) => { pkg.devDependencies.playwright = "^99.0.0"; });
+    update("package-lock.json", (lock) => {
+      lock.packages[""].devDependencies.playwright = "^99.0.0";
+      for (const name of ["playwright", "playwright-core"]) {
+        Object.assign(lock.packages["node_modules/" + name], { version: "99.0.0", resolved: "fixture:" + name, integrity: "fixture" });
+      }
+      lock.packages["node_modules/playwright"].dependencies["playwright-core"] = "99.0.0";
+      lock.packages["node_modules/playwright"].optionalDependencies = { "fixture-helper": "1" };
+      lock.packages["node_modules/fixture-helper"] = { version: "1", optional: true };
+    });
+  });
+  mutation("an Acorn update changes the digest", false, ({ update }) => {
+    update("package.json", (pkg) => { pkg.devDependencies.acorn = "^99.0.0"; });
+    update("package-lock.json", (lock) => {
+      lock.packages[""].devDependencies.acorn = "^99.0.0";
+      lock.packages["node_modules/acorn"].version = "99.0.0";
+    });
+  });
+  mutation("a new dependency changes the digest", false, ({ update }) => {
+    update("package.json", (pkg) => { pkg.devDependencies["fixture-build"] = "1"; });
+    update("package-lock.json", (lock) => {
+      lock.packages[""].devDependencies["fixture-build"] = "1";
+      lock.packages["node_modules/fixture-build"] = { version: "1" };
+    });
+  });
+  mutation("a script change changes the digest", false, ({ update }) => {
+    update("package.json", (pkg) => { pkg.scripts.test += " --fixture"; });
+  });
+  const release = ({ update, put, copy }) => {
+    update("package.json", (pkg) => { pkg.version = "99.0.0"; });
+    update("package-lock.json", (lock) => { lock.version = "99.0.0"; lock.packages[""].version = "99.0.0"; });
+    update("hocus.json", (config) => { config.starter_version = "99.0.0"; });
+    put(".release-please-manifest.json", { ".": "99.0.0" });
+    fs.writeFileSync(path.join(copy, "CHANGELOG.md"), "# Fixture release\n");
+  };
+  mutation("a release leaves the digest and CLI check unchanged", true, release);
+  mutation("rewriting existing release files leaves the digest unchanged", true, release, ({ put, copy }) => {
+    put(".release-please-manifest.json", { ".": "0.0.0" });
+    fs.writeFileSync(path.join(copy, "CHANGELOG.md"), "# Previous fixture release\n");
+  });
+  mutation("a workflow mutation still changes the digest", false, ({ copy }) => {
+    fs.appendFileSync(path.join(copy, ".github/workflows/dependabot-auto-merge.yml"), "# fixture\n");
+  });
+  mutation("a game-only mutation still leaves the digest unchanged", true, ({ copy }) => {
+    fs.appendFileSync(path.join(copy, "games/scarf-trick/game.js"), "// fixture\n");
+  });
+  mutation("package key order and spacing do not change the digest", true, ({ read, copy }) => {
+    function reverse(value) {
+      if (Array.isArray(value)) return value.map(reverse);
+      if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).reverse().map((key) => [key, reverse(value[key])]));
+      return value;
+    }
+    for (const name of ["package.json", "package-lock.json"]) {
+      fs.writeFileSync(path.join(copy, name), JSON.stringify(reverse(read(name)), null, "\t") + "\r\n");
+    }
+  });
+  const graph = ({ update }) => update("package-lock.json", (lock) => {
+    const pkgs = lock.packages;
+    pkgs["node_modules/playwright"].dependencies["@fixture/helper"] = "1";
+    pkgs["node_modules/playwright"].optionalDependencies = { "fixture-optional": "1", "fixture-absent": "1" };
+    pkgs["node_modules/playwright"].peerDependencies = { "fixture-peer": "1" };
+    pkgs["node_modules/playwright/node_modules/@fixture/helper"] = { version: "1", dependencies: { "playwright-core": "1" } };
+    pkgs["node_modules/playwright/node_modules/playwright-core"] = { version: "1", dependencies: { playwright: "1" } };
+    pkgs["node_modules/fixture-optional"] = { version: "1", optional: true };
+    pkgs["node_modules/fixture-peer"] = { version: "1", peer: true };
+    pkgs["node_modules/acorn"].dependencies = { "playwright-core": "1" };
+    pkgs["node_modules/fixture-orphan"] = { version: "1" };
+  });
+  for (const name of ["node_modules/playwright/node_modules/@fixture/helper", "node_modules/playwright/node_modules/playwright-core",
+    "node_modules/fixture-optional", "node_modules/fixture-peer", "node_modules/playwright-core", "node_modules/fixture-orphan"]) {
+    const same = name !== "node_modules/playwright-core" && name !== "node_modules/fixture-orphan";
+    mutation("reachability preserves shared and unrelated packages: " + name, same, ({ update }) => {
+      update("package-lock.json", (lock) => { lock.packages[name].version = "2"; });
+    }, graph);
+  }
   git("init", "--quiet");
   write("hocus.json", '{"standard":1,"carts":["first"],"console_digest":"old"}\n');
   write("runtime/core.js", "one\n");
@@ -85,7 +203,8 @@ try {
     assert.deepEqual(files(root).map((e) => e.name.toString()), expected);
     const hash = createHash("sha256");
     for (const name of expected) {
-      const bytes = name === "hocus.json" ? Buffer.from('{"standard":1}') : fs.readFileSync(path.join(root, name));
+      const bytes = name === "hocus.json" ? Buffer.from('{"standard":1}') : name === "package-lock.json" ?
+        Buffer.from('{"lockfileVersion":3}') : fs.readFileSync(path.join(root, name));
       hash.update(Buffer.from(name + "\0" + createHash("sha256").update(bytes).digest("hex") + "\0" + "0"));
     }
     assert.equal(digest(root), hash.digest("hex"));

@@ -116,7 +116,7 @@ So a fork that only adds games changes nothing outside `games/`, `firmware/cartr
 
 ## The console digest
 
-`node tools/console-digest.js` prints one lowercase SHA-256. `--list` prints the paths that count, one per line. `--write` records the digest in `hocus.json`. `--check` compares the recorded value with the current digest and exits 1 if it is missing or stale. `npm test` runs the digest's fixture tests and `--check`. A game addition does not need a refresh. A console change does: track any new files first, then run `node tools/console-digest.js --write` and commit the result with the change.
+`node tools/console-digest.js` prints one lowercase SHA-256. `--list` prints the paths that count, one per line. `--write` records the digest in `hocus.json`. `--check` compares the recorded value with the current digest and exits 1 if it is missing or stale. `npm test` runs the digest's fixture tests and `--check`. The digest names the console as built and shipped. A game addition, release label or test-tool update does not need a refresh. A console change does: track any new files first, then run `node tools/console-digest.js --write` and commit the result with the change.
 
 The file list comes from `git ls-files --stage -z` at the repository root. Untracked files, including ignored build output, never count. A tracked file still counts if an ignore rule later matches it. Every tracked file counts except these exact paths and directory prefixes:
 
@@ -126,10 +126,17 @@ The file list comes from `git ls-files --stage -z` at the repository root. Untra
 | `firmware/cartridges/` | compiled games and both generated `cart_list.h` and `cart_list.cmake` |
 | `shots/` | game pictures, even if a fork tracks them |
 | root `README.md` and `CREDITS.md` | adding a game edits both. Their whole contents are excluded, since game descriptions and credits have no fixed line format |
+| root `CHANGELOG.md` and `.release-please-manifest.json` | release notes and version records describe a release without changing the console |
 
 All other paths count, including `.github/`, `.gitignore`, `package-lock.json`, the tools, fonts, licences, hardware and documentation. Excluding the README and credits means the digest makes no claim about either file. The catalogue must read those and the games separately. It must compute the digest with a trusted copy of this tool and compare with a released starter; a fork's own claimed value is not evidence.
 
-For `hocus.json` only, parse its UTF-8 JSON object, remove the two top-level keys `console_digest` and `carts`, and hash the UTF-8 bytes of `JSON.stringify` of the remaining object, with no indentation or final newline. Key order follows JavaScript's JSON rules; it is not sorted. Changes to any other key count. Formatting and line endings in this JSON file do not count because it is re-serialised.
+For `hocus.json`, parse its UTF-8 JSON object and remove the top-level keys `console_digest`, `carts` and `starter_version`. Hash the UTF-8 bytes of `JSON.stringify` of the remaining object, with no indentation or final newline. Key order follows JavaScript's JSON rules; it is not sorted. Changes to any other key count. Formatting and line endings in this JSON file do not count because it is re-serialised.
+
+For `package.json`, remove the root `version` and the test-tool entries in `dependencies`, `devDependencies`, `optionalDependencies` and `peerDependencies`. The list is `TEST_TOOL_PACKAGES` in `tools/console-digest.js`, currently just `playwright`. A test checks that the list agrees with Dependabot's `test-and-lint` patterns and the dependency name in its auto-merge guard. Scripts and every other field still count. Acorn stays in: the compiler uses it to build games, even though npm calls it a development dependency.
+
+For `package-lock.json`, remove its root `version` and `packages[""].version`. Remove the same test-tool entries from the root package's dependency fields. Walk the lockfile's `packages` graph from each root dependency, following those four dependency fields and link targets. Resolve package names from the declaring package through its parent directories. Remove a package entry only if a test tool reaches it and no other root dependency does. This removes Playwright's own dependencies, including optional packages present in the lockfile. Shared packages, entries unreachable from either group and all other lockfile fields stay in. The `dev` flag alone never excludes a package.
+
+Hash both package files as canonical UTF-8 JSON after those removals. Sort object keys recursively with JavaScript's default string sort, keep array order, encode keys and primitive values with `JSON.stringify`, and join them with JSON punctuation. Add no spaces or final newline. Key order, spacing and line endings alone then make no difference. A build dependency, script or other retained value still changes the digest.
 
 For every other included file, hash its working-tree bytes unchanged. Line endings are not normalised, so LF and CRLF produce different digests. Use a checkout that preserves the released bytes. Sort paths by their raw bytes, not by locale or Git's display quoting. For each path, append these fields to a manifest, without headings or separators between records:
 
@@ -142,6 +149,8 @@ The flag is one byte: `1` for Git index mode `100755`, or `0` for `100644`. It c
 An included missing file, unmerged index entry, symlink or submodule fails instead of giving a digest. A regular indexed file replaced by a symlink also fails. This avoids following paths outside the checkout or silently omitting a subtree. Excluded game paths are not inspected.
 
 Git documentation checked on 2026-12-01: [git-ls-files](https://git-scm.com/docs/git-ls-files) says `--stage` shows "mode bits, object name and stage number". Its `-z` option uses NUL termination and leaves paths unquoted. These are the fields and path bytes this tool reads.
+
+npm documentation checked on 2026-12-01: [package-lock.json](https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json/) says `packages` "maps package locations to an object containing the information about that package". It documents the empty root key, dependency fields and link targets used here. [Node's module documentation](https://nodejs.org/api/modules.html#loading-from-node_modules-folders), checked on the same date, says resolution moves to the parent directory "until the root of the file system is reached".
 
 ## Browser fonts
 
