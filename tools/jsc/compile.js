@@ -1558,7 +1558,7 @@ class Compiler {
       /* the element first, then the length: push(xs.length) stores the old length, as JavaScript does */
       if (follow) return this.E("(" + chk + "(" + o.lenLv + ", " + o.cap + ", " + cstr((o.arrName || "an array") + " (room " + o.cap + ")") + ", " + this.line(node) + "), " +
         o.c + "[" + o.lenLv + "] = " + store + follow + ", " + o.lenLv + "++)", T.int, { pure: false });
-      return this.E("(" + chk + "(" + o.lenLv + ", " + o.cap + ", " + cstr((o.arrName || "an array") + " (room " + o.cap + "; set capacity in tools/jsc/carts/" + this.cfg.id + ".json)") + ", " + this.line(node) + "), " +
+      return this.E("(" + chk + "(" + o.lenLv + ", " + o.cap + ", " + cstr((o.arrName || "an array") + " (room " + o.cap + "; set capacity under build in games/" + this.cfg.id + "/cart.json)") + ", " + this.line(node) + "), " +
         o.c + "[" + o.lenLv + "] = " + store + ", " + o.lenLv + "++)", T.int, { pure: false });
     }
     if (prop === "set") {

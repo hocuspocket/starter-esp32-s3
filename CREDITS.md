@@ -1,11 +1,21 @@
 # Credits
 
-The engine in this repository was written before the repository began, in a private one whose history is not published. This file is where that work is credited.
+## People
 
-By GitHub handle, in alphabetical order:
+The engine in this repository was written before the repository began, in a private one whose history is not published. This file is where that work is credited. By GitHub handle, in alphabetical order, with the parts the old history shows for each:
 
-- graemejob
-- komsky
-- socreative
+- graemejob: the battery gauge and its indicator, power and deep sleep, the I2C bus and the MCP23017 button expander (`firmware/main/hal_batt.c`, `batt_ui.c`, `hal_power.c`, `hal_i2c.c`, `hal_mcp.c`).
+- komsky: the console's runtime in C, the display, sound, keyboard, SD card and save drivers, the browser shim, the console's contract and the golden tests.
+- socreative: the JavaScript to C compiler (`tools/jsc/`, `firmware/console/jsc_rt.c`), the web shell (`index.html`), the one-command firmware build (`tools/firmware.js`) and the simulator the tests share (`tools/sim-common.js`).
 
 Each person decides how they are named here and what is said about their part. Until they have, the handle stands in.
+
+## Models
+
+Hocus Pocket is made with AI models, and says so. People decide what gets made, test it and answer for it. Models write a great deal of the code, the documents and the games.
+
+- Scarf Trick (`games/scarf-trick/`) was written by Claude (Anthropic) in Claude Code, directed by komsky.
+- Curtain Call (`games/curtain-call/`) was written by Claude Sonnet (Anthropic) in Claude Code, in one pass and from the Spellbook alone, as the first test of that document. Its `game.js`, `assets.js` and `cart.json` are as that agent left them. Its player, `bot.js`, was written afterwards by Claude (Anthropic) in Claude Code. Both were directed by komsky.
+- The replay, tape, picture, cart list and layout tools, the starter standard (`docs/STANDARD.md`), `AGENTS.md` and the Spellbook (`spellbook/`) were written by Claude (Anthropic) in Claude Code, directed by komsky.
+
+Every game says what made it in its `cart.json`, under `made_with`.

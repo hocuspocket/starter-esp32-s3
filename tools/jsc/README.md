@@ -5,8 +5,8 @@ jsc turns a cartridge's `games/<id>/game.js` and its assets into C for the conso
 ```
 npm run jsc -- scarf-trick          write firmware/cartridges/scarf-trick/
 npm run jsc -- scarf-trick --out D  write somewhere else
-npm run jsc -- --all                write every cartridge that has a config in carts/
-npm run jsc -- --check-all          compile every cartridge in carts/ and write nothing; C behind its game.js is a
+npm run jsc -- --all                write every cartridge listed in hocus.json
+npm run jsc -- --check-all          compile every listed cartridge and write nothing; C behind its game.js is a
                                     warning, and --strict makes it a failure (npm test uses --strict)
 node tools/jsc/test/run.js          the compiler's own tests (npm test)
 ```
@@ -17,7 +17,7 @@ After changing a cartridge: run `npm run jsc -- <id>`, then its replay (`node to
 
 | file | what it does |
 |---|---|
-| `cli.js` | reads `carts/<id>.json`, runs the asset walker and the compiler, writes or checks the files |
+| `cli.js` | asks `tools/carts.js` for the cartridge's settings, runs the asset walker and the compiler, writes or checks the files |
 | `assets.js` | loads the asset scripts in a vm, as the emulator does, and writes them as C structs and `const` data |
 | `compile.js` | the game: skeleton, scopes and lifting, the type fixpoint, C emission |
 | `types.js` | the type lattice both of them use |
@@ -26,7 +26,9 @@ After changing a cartridge: run `npm run jsc -- <id>`, then its replay (`node to
 | `test/` | the fixture cartridge and the tests |
 | `firmware/console/jsc_rt.[ch]` | the runtime generated code links against: integer rules, `jsc_fmt`, the save blob |
 
-## A cartridge's settings (`carts/<id>.json`)
+## A cartridge's settings
+
+Every setting follows from the cartridge's id; `tools/carts.js` works them out. A game that needs a different one names it under `build` in `games/<id>/cart.json`, for example `"build": { "capacity": { "shots": 64 } }`.
 
 | key | meaning |
 |---|---|

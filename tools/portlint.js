@@ -7,7 +7,9 @@
    cartridge that could not be translated is wrong even when it works in the
    browser.
 
-   Pass 1, banned tokens and float literals, over the cartridge and runtime js.
+   Pass 1, banned tokens and float literals, over each games/<id>/game.js and the
+           runtime js. Other files in a game's folder (its tape tool, say) run on
+           a laptop and are not cartridge code.
    Pass 2, a bare division, over cartridge code. A ban on float literals alone
            cannot see a / b, which is how three float divides survived a plan
            review. Cartridges divide with con.fx.div or a shift.
@@ -131,7 +133,7 @@ function walk(dir, out) {
   return out;
 }
 function sources() {
-  const all = walk("games", []).concat(walk("runtime", []));
+  const all = walk("games", []).filter((f) => /^games\/[^/]+\/game\.js$/.test(f)).concat(walk("runtime", []));
   return all.filter((f) => !GENERATED.test(f)).sort();
 }
 

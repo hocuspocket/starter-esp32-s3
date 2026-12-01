@@ -272,7 +272,7 @@ the tick holds at 60 either way.
 The same seed and the same input log produce the same frames on the
 emulator and on the device. The emulator's replay wrapper (`HOCUS.run`)
 hashes the framebuffer and the cartridge's state digest per tick and the
-goldens in `tools/replays/` hold the rolls; `tools/host-check.js` does the
+goldens beside each game (`games/<id>/golden.json`) hold the rolls; `tools/host-check.js` does the
 same for the C console with the host build's frames. A deliberate change
 to gameplay or rendering re-blesses a golden with `--write` and the commit
 says which figure moved and why.

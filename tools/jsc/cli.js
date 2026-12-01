@@ -3,25 +3,28 @@
 
      npm run jsc -- scarf-trick             write firmware/cartridges/scarf-trick/ from games/scarf-trick/
      npm run jsc -- scarf-trick --out DIR   write somewhere else
-     npm run jsc -- --all                   write every cartridge that has a config in tools/jsc/carts/
-     npm run jsc -- --check-all             compile every cartridge with a config, write nothing (npm test); C that is
+     npm run jsc -- --all                   write every cartridge listed in hocus.json
+     npm run jsc -- --check-all             compile every listed cartridge, write nothing (npm test); C that is
                                             behind its game.js is a warning, as the games are web first
      npm run jsc -- --check-all --strict    the same, failing on C that is behind
 
-   A cartridge's settings are tools/jsc/carts/<id>.json. What the compiler accepts,
-   and what it says when it does not, is in tools/jsc/README.md. */
+   A cartridge's settings follow from its id (tools/carts.js); "build" in its
+   games/<id>/cart.json overrides them. What the compiler accepts, and what it
+   says when it does not, is in tools/jsc/README.md. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const { Compiler, CompileError } = require("./compile.js");
 const assets = require("./assets.js");
+const carts = require("../carts.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const CARTS = path.join(__dirname, "carts");
 
 function compile(id, opts) {
-  const cfgPath = id.endsWith(".json") ? path.resolve(id) : path.join(CARTS, id + ".json");
-  const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+  /* a path to a .json is a config in the compiler's own shape (its test fixture); anything else is a game's id */
+  let cfg;
+  if (id.endsWith(".json")) cfg = JSON.parse(fs.readFileSync(path.resolve(id), "utf8"));
+  else { try { cfg = carts.config(id); } catch (e) { throw new CompileError(e.message); } }
   id = cfg.id;
   const model = assets.load(ROOT, cfg);
   const src = fs.readFileSync(path.join(ROOT, cfg.source), "utf8");
@@ -55,7 +58,7 @@ if (require.main === module) {
   const oi = argv.indexOf("--out");
   if (oi >= 0) opts.out = argv[oi + 1];
   let ids = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out");
-  if (argv.indexOf("--check-all") >= 0 || argv.indexOf("--all") >= 0) ids = fs.readdirSync(CARTS).filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, ""));
+  if (argv.indexOf("--check-all") >= 0 || argv.indexOf("--all") >= 0) ids = carts.list();
   if (!ids.length) { console.error("usage: npm run jsc -- <cartridge id> [--out DIR] [--check] | --all | --check-all"); process.exit(2); }
   let bad = 0;
   for (const id of ids) {

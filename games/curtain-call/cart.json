@@ -1,0 +1,8 @@
+{
+  "id": "curtain-call",
+  "title": "CURTAIN CALL",
+  "tagline": "Bring down the whole silk wall",
+  "by": ["komsky"],
+  "made_with": ["Claude Sonnet (Anthropic), in Claude Code"],
+  "console_spec": 1
+}

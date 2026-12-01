@@ -1,15 +1,18 @@
-# Hocus Pocket
+# Hocus Pocket starter for ESP32-S3
 
-An open pocket console on the ESP32-S3, and what it takes to make games for it:
+Hocus Pocket is an open pocket console, and a way of making games for it with an AI model. This repository is the starting point for one platform, the ESP32-S3. Fork it, add a game, and the same game runs in a browser and on the console.
+
+In it:
 
 - the console's runtime in C, with board support for two boards;
 - a compiler that turns a game written in a small subset of JavaScript into C;
 - a browser emulator that runs the same game file;
-- one sample game, Scarf Trick.
+- two games: Scarf Trick, and Curtain Call, which an AI agent wrote from the Spellbook alone as a test of that document;
+- documentation for people in `docs/`, and for AI agents in `AGENTS.md` and `spellbook/`.
 
-A game is written once. The same `game.js` runs in the browser and, compiled, on the console, and a recording of the same button presses gives the same frames on both. The tests hold every cartridge to that.
+A game is written once. The same `game.js` runs in the browser and, compiled, on the console, and a recording of the same button presses gives the same frames on both. The tests hold every game to that.
 
-**Status: early.** The emulator runs and the tests pass. The firmware builds for both boards, and this tree has not been flashed to one yet. No licence has been chosen, so nothing here may be copied or reused yet (see Licence).
+**Status: early.** The emulator runs and the tests pass. The firmware builds for both boards, and this tree has not been flashed to one yet. No licence has been chosen, so nothing here may be copied or reused yet (see Licence). There is no portal to share a game on yet.
 
 ## The console
 
@@ -51,28 +54,43 @@ npm start
 That is the whole loop for working on a game. To carry the change to the console as well:
 
 ```
-npm run jsc -- scarf-trick                 # write the C again from the JavaScript
-node tools/tape-scarf-trick.js             # play the changed game with the bot and record the buttons
-node tools/replay.js scarf-trick --write   # bless that recording as the new golden
+npm run jsc -- scarf-trick                           # write the C again from the JavaScript
+node tools/tape.js scarf-trick --bot --ticks 5400   # play the changed game with its bot and record the buttons
+node tools/replay.js scarf-trick --write             # bless that recording as the new golden
 npm test
 ```
 
 Until the golden is blessed again, `node tools/replay.js scarf-trick` reports `state diverges at tick 0`. That is the check doing its job: the rules changed, so the old recording no longer describes the game.
 
+## Make your own game
+
+A game is one folder, `games/<id>/`, and one line in `hocus.json`.
+
+**With an AI agent.** Open this repository in a coding agent and ask for a game. `AGENTS.md` tells the agent where everything is, and `spellbook/SPELLBOOK.md` is the whole machine in one file: the console, the language the compiler accepts, the commands and the checks.
+
+**By hand.** `docs/CARTRIDGE-API.md` has a skeleton, and "Adding a cartridge" in `docs/BUILDING-FIRMWARE.md` has the steps.
+
+Either way, `npm test` says whether the game is sound: it compiles, and it plays the same in JavaScript, in C and in a real browser.
+
 ## What is here
 
 | Path | What it is |
 |---|---|
+| `hocus.json` | what this repository holds: the platform, the boards and the list of games |
+| `games/<id>/` | a game, one folder: `game.js`, `assets.js`, `cart.json`, its tape and its golden, and `bot.js` where a player records the tape. Two are here, `scarf-trick` and `curtain-call` |
 | `index.html` | the web shell: the menu, the pad and the screen |
 | `runtime/console-shim.js` | the console's API in the browser |
-| `games/scarf-trick/` | the sample game: `game.js` and `assets.js` |
 | `tools/jsc/` | the compiler, JavaScript to C |
 | `firmware/console/` | the console's runtime in C: drawing, sound, the shell |
 | `firmware/main/` | board support for ESP-IDF, and the main loop |
 | `firmware/cartridges/` | the C the compiler writes. Never edited by hand |
 | `firmware/host/` | the runtime built on a laptop, for tests |
-| `tools/` | the checks, the replay tool, the firmware command and the serial tools |
-| `docs/` | the console's contract, how to write a cartridge, how to build the firmware |
+| `tools/` | the checks, the cart list, the tape, replay and picture tools, the firmware command and the serial tools |
+| `docs/` | for people: the console's contract, how to write a cartridge, how to build the firmware, the starter standard |
+| `AGENTS.md`, `spellbook/` | for AI agents: the briefing, and the whole machine in one file |
+| `hardware/` | where the case models, the wiring and the parts list go |
+
+`docs/STANDARD.md` says which of these places are the same in every Hocus Pocket starter.
 
 ## Tests
 
@@ -80,13 +98,16 @@ Until the golden is blessed again, `node tools/replay.js scarf-trick` reports `s
 
 | Check | What it holds |
 |---|---|
+| `tools/check-layout.js` | everything is where the starter standard says |
+| `tools/carts.js --check` | the menu and the firmware's slot table match `hocus.json` |
 | `tools/portlint.js` | a cartridge uses nothing that cannot become C |
 | `tools/jsc/cli.js --check-all --strict` | every cartridge compiles, and its C on disk is current |
 | `tools/jsc/test/run.js` | the compiler's own tests |
 | `tools/golden/shim-check.js` | the emulator's drawing, sound schedule, replay and arithmetic |
 | `tools/host-check.js` | the C console's menu and test screen, frame for frame |
-| `tools/replay.js scarf-trick` | the game in JavaScript and in C against one recording, every tick |
-| `tools/smoke.js` | the page in a real browser, and the same recording replayed there |
+| `tools/replay.js --all` | every game in JavaScript and in C against its recording, every tick |
+| `tools/check-spellbook.js` | the sample game in the Spellbook and its player, built from the document's own code and replayed in both forms |
+| `tools/smoke.js` | the page in a real browser, and the same recordings replayed there |
 
 They need Node.js 20 or newer, a C compiler and `make`, and `npx playwright install chromium` once.
 
@@ -98,6 +119,10 @@ They need Node.js 20 or newer, a C compiler and `make`, and `npx playwright inst
 npm run firmware                       # compile, check and build for the LCDWIKI ES3N28P
 npm run firmware -- --flash <port>     # and flash it
 ```
+
+## Made with AI
+
+Hocus Pocket is made with AI models, and says so. People decide what gets made, test it and answer for it. Models write a great deal of the code, the documents and the games. Every game's `cart.json` says what made it, and `CREDITS.md` names models beside people.
 
 ## Licence
 

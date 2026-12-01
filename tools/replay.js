@@ -2,10 +2,11 @@
 /* A cartridge held to its golden replay, twice: as JavaScript under the real
    console shim, and as the C tools/jsc wrote for the console.
 
-     node tools/replay.js <id>            both against tools/replays/<id>.golden.json
+     node tools/replay.js <id>            both against games/<id>/golden.json
+     node tools/replay.js --all           every game listed in hocus.json (npm test)
      node tools/replay.js <id> --write    bless the golden from the JavaScript run, then check the C
 
-   The tape is tools/replays/<id>.tape.json: { ticks, sample, drawEvery, query, tape }.
+   The tape is games/<id>/tape.json: { ticks, sample, drawEvery, query, tape }.
    tape holds one number per tick: the buttons held in bits 0 to 9 and the
    presses in bits 16 to 25, in the order up, down, left, right, A, B, C,
    Start, Select, D. Each tick both sides feed the tape, run update, draw
@@ -16,7 +17,7 @@
    and tools/jsc/host/replay_main.c, plain and with -DJSC_CHECK, which stops on
    a number that does not fit an int32. The menu cover is compared as well.
 
-   A cartridge's config names this as its "verify" command, so npm run firmware
+   Every cartridge's settings name this as its "verify" command, so npm run firmware
    will not build a console whose C plays or draws differently from the browser.
    Skips the C half, with a note, on a machine with no cc. */
 "use strict";
@@ -25,19 +26,25 @@ const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const SG = require("./sim-common.js");
+const carts = require("./carts.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const CON = path.join(ROOT, "firmware", "console");
 const argv = process.argv.slice(2);
 const WRITE = argv.includes("--write");
+if (argv.includes("--all")) {
+  /* one run per game, each in its own process, so one game's failure does not hide the next */
+  let failed = 0;
+  for (const one of carts.list()) if (spawnSync(process.execPath, [__filename, one], { stdio: "inherit" }).status !== 0) failed++;
+  process.exit(failed ? 1 : 0);
+}
 const id = argv.filter((a) => !a.startsWith("--"))[0];
-if (!id) { console.error("usage: node tools/replay.js <cartridge id> [--write]"); process.exit(2); }
-const cfgPath = path.join(ROOT, "tools", "jsc", "carts", id + ".json");
-const tapePath = path.join(ROOT, "tools", "replays", id + ".tape.json");
-const goldenPath = path.join(ROOT, "tools", "replays", id + ".golden.json");
-if (!fs.existsSync(cfgPath)) { console.error("replay: no tools/jsc/carts/" + id + ".json"); process.exit(2); }
-if (!fs.existsSync(tapePath)) { console.error("replay: no tape at " + path.relative(ROOT, tapePath) + "; a cartridge's tape tool writes it"); process.exit(2); }
-const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+if (!id) { console.error("usage: node tools/replay.js <cartridge id> [--write] | --all"); process.exit(2); }
+let cfg;
+try { cfg = carts.config(id); } catch (e) { console.error("replay: " + e.message); process.exit(2); }
+const tapePath = path.join(ROOT, cfg.tape);
+const goldenPath = path.join(ROOT, cfg.golden);
+if (!fs.existsSync(tapePath)) { console.error("replay: no tape at " + cfg.tape + "; write one with node tools/tape.js " + id + " \"<script>\""); process.exit(2); }
 const T = JSON.parse(fs.readFileSync(tapePath, "utf8"));
 const g = { ticks: T.ticks | 0, sample: (T.sample | 0) || 1, drawEvery: T.drawEvery ? 1 : 0, query: T.query || "", tape: T.tape || [] };
 const spec = { scripts: cfg.assets.concat([cfg.source]), base: path.dirname(cfg.source) + "/", name: id };

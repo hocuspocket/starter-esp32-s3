@@ -13,7 +13,7 @@
      its ticks advance, the face buttons it does not label are dimmed, no
      <audio> element enters the document, Escape returns to the menu, and it
      launches a second time;
-   - every cartridge with a tape in tools/replays/: replayed in the page, its
+   - every cartridge with a tape (games/<id>/tape.json): replayed in the page, its
      state and pixel rolls are the golden's, the same golden tools/replay.js
      holds the JavaScript under node and the C to.
    Needs: npm install, then npx playwright install chromium */
@@ -28,10 +28,9 @@ const PAGE = "file://" + path.join(ROOT, "index.html");
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 
 /* What each cartridge registers, read under node, so the page can be held to it. */
-const CARTS = fs.readdirSync(path.join(ROOT, "tools", "jsc", "carts")).filter((f) => f.endsWith(".json")).map((f) => {
-  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, "tools", "jsc", "carts", f), "utf8"));
+const CARTS = require("./carts.js").all().map((cfg) => {
   const inst = SG.boot({ scripts: cfg.assets.concat([cfg.source]), base: path.dirname(cfg.source) + "/", name: cfg.id }, {}, { text: true });
-  return { id: cfg.id, title: String(inst.def.title), buttons: inst.def.buttons || {} };
+  return { id: cfg.id, title: String(inst.def.title), buttons: inst.def.buttons || {}, tape: cfg.tape, golden: cfg.golden };
 });
 
 (async () => {
@@ -106,7 +105,7 @@ const CARTS = fs.readdirSync(path.join(ROOT, "tools", "jsc", "carts")).filter((f
   /* ---------- every cartridge on the menu ---------- */
   const carts = await menu(p);
   if (!carts.length) errs.push("the menu lists no cartridge");
-  for (const known of CARTS) if (!carts.some((c) => c.title === known.title)) errs.push(known.id + " has a config in tools/jsc/carts but is not on the menu");
+  for (const known of CARTS) if (!carts.some((c) => c.title === known.title)) errs.push(known.id + " is listed in hocus.json but is not on the menu");
   for (const cart of carts) {
     const known = CARTS.find((c) => c.title === cart.title);
     for (const round of [1, 2]) {
@@ -134,7 +133,7 @@ const CARTS = fs.readdirSync(path.join(ROOT, "tools", "jsc", "carts")).filter((f
 
   /* ---------- the tapes, replayed in the page ---------- */
   for (const known of CARTS) {
-    const tapeFile = path.join(ROOT, "tools", "replays", known.id + ".tape.json"), goldFile = path.join(ROOT, "tools", "replays", known.id + ".golden.json");
+    const tapeFile = path.join(ROOT, known.tape), goldFile = path.join(ROOT, known.golden);
     if (!fs.existsSync(tapeFile) || !fs.existsSync(goldFile)) { console.log("smoke: " + known.id + " has no tape and golden, so no page replay"); continue; }
     const T = JSON.parse(fs.readFileSync(tapeFile, "utf8")), G = JSON.parse(fs.readFileSync(goldFile, "utf8"));
     const r = await open(T.query || "", {

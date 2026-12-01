@@ -84,7 +84,7 @@ A successful run ends like this:
    jsc cannot turn into C) stops here, with the line and what to write instead.
 3. **If you changed how a game looks or plays on purpose,** record its tape and
    bless its golden again, so the check compares against the new behaviour. For
-   Scarf Trick: `node tools/tape-scarf-trick.js`, then
+   Scarf Trick: `node tools/tape.js scarf-trick --bot --ticks 5400`, then
    `node tools/replay.js scarf-trick --write`. Look at the game first: blessing
    records whatever it does now.
 4. **Check it.** `npm test` runs every check. It fails while a game's C is
@@ -182,7 +182,7 @@ figures and they go into `firmware/README.md`.
 |---|---|
 | `jsc <game>: … : a … is not in the subset` | The game's JavaScript uses something the compiler cannot turn into C (division with `/`, a decimal number, `switch`, a function used as a value…). The message gives the line and what to write instead. `tools/jsc/README.md` lists the subset. |
 | `… does not match its golden` | The C or the JavaScript plays or draws differently from the recording. If you changed the game on purpose, bless its golden again (`node tools/replay.js <id> --write`, after recording a new tape if the rules moved), then rerun. If you did not, and the JavaScript matches while the C does not, it is a compiler bug: keep the output and report it. |
-| `cartridge stopped: game.js line N pushes past the room of …` | An array grew past the size jsc gave it. Give that array a `capacity` in `tools/jsc/carts/<game>.json`. |
+| `cartridge stopped: game.js line N pushes past the room of …` | An array grew past the size jsc gave it. Give that array a `capacity` under `build` in `games/<game>/cart.json`. |
 | `jsc check: game.js line N stores …` | A number the JavaScript keeps outgrew 32 bits, found by the replay's second build. Mask it in the JavaScript. |
 | `ESP-IDF not found at …` | Install it as above, or set `IDF_PATH`. |
 | `the firmware did not build` | The log's path is printed. Most often a stale build folder: delete `firmware/build-<board>/` and rerun. |
@@ -211,21 +211,24 @@ tells you at once if something is outside the rules.
 
 ## Adding a cartridge
 
+A game is one folder, `games/<id>/`, and one line in `hocus.json`. Nothing
+else in the repository is edited by hand (`docs/STANDARD.md`).
+
 1. Write `games/<id>/assets.js` and `games/<id>/game.js` (`docs/CARTRIDGE-API.md`
-   has a skeleton) and add both to `index.html` as script tags before
-   `ROM.boot()`. Play it in the browser.
-2. Add `tools/jsc/carts/<id>.json`. Copy `scarf-trick.json` and change the names,
-   the source, the asset files and the output folder.
+   has a skeleton), and `games/<id>/cart.json`: copy Scarf Trick's and change
+   the id, the title, the tagline, who made the game and what it was made with.
+2. Add the id to `"carts"` in `hocus.json` and run `npm run carts`. That puts
+   the game on the page's menu and in the firmware's slot table, which holds
+   six. Play it in the browser.
 3. Run `npm run jsc -- <id>` and fix what it reports.
-4. Give it a tape, `tools/replays/<id>.tape.json`: one number per tick, the
-   buttons held in bits 0 to 9 and the presses in bits 16 to 25.
-   `tools/tape-scarf-trick.js` makes Scarf Trick's by playing the game with a
-   small bot, which is the pattern to copy. Then bless the golden with
-   `node tools/replay.js <id> --write`, and add `node tools/replay.js <id>` to
-   the `test` script in `package.json`.
-5. Add its `.c` files to `firmware/main/CMakeLists.txt` with `-fwrapv`, its
-   header to `firmware/main/main.c`, and its cartridge to the slot table there.
-6. `npm test`, then `npm run firmware`.
+4. Give it a tape, `games/<id>/tape.json`: one number per tick, the buttons
+   held in bits 0 to 9 and the presses in bits 16 to 25.
+   `node tools/tape.js <id> "wait:60 start right:40 a"` writes one from a
+   short script of presses. A game that takes skill has a player of its
+   own, `games/<id>/bot.js`, and `node tools/tape.js <id> --bot` asks it
+   for the buttons: both games here have one. Then bless the golden
+   with `node tools/replay.js <id> --write`.
+5. `npm test`, then `npm run firmware`.
 
 Not yet in the compiler: `switch`, inline functions in per-tick code, lookups
 by name, arrays that `splice`. A game that needs one of them waits for the

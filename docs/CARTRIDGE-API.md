@@ -1,12 +1,12 @@
 # Writing a cartridge
 
-A cartridge is plain JavaScript that calls `ROM.register()` at load time. The shell (`index.html`) loads cartridges with `<script src>` tags after the runtime and before `ROM.boot()`. Order of the tags is slot order.
+A cartridge is plain JavaScript that calls `ROM.register()` at load time. The shell (`index.html`) loads the cartridges listed in `hocus.json`, in that order, after the runtime and before `ROM.boot()`. The order of the list is slot order.
 
-Scarf Trick (`games/scarf-trick/`) is the complete example in this tree: 281 lines of game, an asset file written by hand, a config for the compiler, a tape and a golden replay. Read it beside this page.
+Scarf Trick (`games/scarf-trick/`) is the complete example in this tree: one folder holding 281 lines of game, an asset file written by hand, a `cart.json`, a tape and a golden replay. Read it beside this page.
 
 ## The scripts that register nothing
 
-A cartridge has two `<script src>` lines in `index.html`: its `assets.js`, which defines one global and registers nothing, then its `game.js`, which registers. Above all of them sits `runtime/console-shim.js`, which registers nothing either. Do not delete any of these lines.
+A cartridge is two scripts: its `assets.js`, which defines one global and registers nothing, then its `game.js`, which registers. `games/cart-list.js`, written by `npm run carts`, loads both for every game on the list. Above them sits `runtime/console-shim.js`, which registers nothing either.
 
 `runtime/console-shim.js` is the console in the browser. It defines one global, `HOCUS(api)`, which returns the `con` object described in `docs/CONSOLE-SPEC.md`: an 8-bit indexed framebuffer, a four channel chip synth and one stream channel, a seeded xorshift, the 24.8 helpers and a 256 byte save blob per cartridge, which the emulator mirrors to the page's storage so it survives a reload as it would survive a power cycle on the device. A cartridge is written against that surface and never against the browser, so the same file can be compiled to C for the console. The shim sits in `runtime/` and not in `games/` because `games/` is slot content and the shell derives slot order from the scripts loaded out of it.
 
@@ -23,8 +23,8 @@ character marks a heading, and the shell keeps palette entries 240 to 255
 for itself.
 
 A cartridge's C is generated. `tools/jsc` compiles `game.js` and its assets
-into `firmware/cartridges/<id>/` (`npm run jsc -- <id>`, with its settings
-in `tools/jsc/carts/<id>.json`), and nobody edits what it writes. A
+into `firmware/cartridges/<id>/` (`npm run jsc -- <id>`; its settings follow from its id, and `build` in
+its `cart.json` overrides them), and nobody edits what it writes. A
 cartridge stays inside jsc's subset (`tools/jsc/README.md`), which is what a
 cartridge written against `con` already looks like: integer maths, named
 functions, object literals as structs, arrays of fixed size, strings only
@@ -133,7 +133,7 @@ var MY_GAME_ASSETS = (function () {
 })();
 ```
 
-To put it on the menu, add the two files to `index.html` as script tags before `ROM.boot()`. To put it on the console, follow "Adding a cartridge" in `docs/BUILDING-FIRMWARE.md`.
+To put it on the menu and on the console, follow "Adding a cartridge" in `docs/BUILDING-FIRMWARE.md`: a `cart.json` beside the two files, one line in `hocus.json`, and `npm run carts`.
 
 Three more things a registration can carry:
 
@@ -178,7 +178,7 @@ Esc (home), M (mute), F (full screen). The D-pad is arrows or WASD, A/B/C/D are 
 - `manual()` explains the controls and the goal.
 - `node tools/smoke.js` passes. For every cartridge on the menu it checks the first item and that the buttons the cartridge does not label are dimmed, and it replays each tape in a real browser.
 - `node tools/portlint.js` is clean.
-- It has a tape and a golden in `tools/replays/`, and `node tools/replay.js <id>` holds the JavaScript and the C to them in state and in pixels on every tick. Every commit that moves a roll says which rule moved it.
-- It is in the firmware: its `.c` files in `firmware/main/CMakeLists.txt` with `-fwrapv`, its `cart_t` in the slot table in `firmware/main/main.c`, and the firmware builds for the board.
+- It has a tape and a golden in its folder, and `node tools/replay.js <id>` holds the JavaScript and the C to them in state and in pixels on every tick. Every commit that moves a roll says which rule moved it.
+- It is on the list in `hocus.json`, `npm run carts` has been run since, and the firmware builds for the board.
 - Every system the cartridge has is counted by a check tool, not only its outcomes. A rule with an asset and no effect on screen can sit unnoticed for days, because nothing fails. For every group on the sprite sheet, find the blit; for every rule, find the counter.
 - Every screen a person walks through has been walked at real speed with nobody touching the pad, and looked at. A golden holds one fixed tape; a banner that outlives its moment only shows on the walk.

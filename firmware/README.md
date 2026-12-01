@@ -3,7 +3,7 @@
 **New here?** `docs/BUILDING-FIRMWARE.md` is the step-by-step guide.
 
 **The quick way, from the repository's root:** `npm run firmware` compiles every
-cartridge that has a config in `tools/jsc/carts/` from its JavaScript, checks
+cartridge listed in `hocus.json` from its JavaScript, checks
 each against its golden replay, and builds the ES3N28P firmware. Add
 `-- --board devkitc` for the other board, `-- --flash /dev/ttyACM0` to flash,
 and `-- --music` to convert the music for the SD card. The rest of this README
@@ -362,6 +362,7 @@ main/hal_batt.c, batt_ui.c     the battery's reading and its indicator
 main/main.c                    boot, banner, LED, the slot table, the save read before a cartridge's init,
                                the 60 Hz tick from esp_timer, the loop on core 1, con_alloc_big from PSRAM,
                                the line a second, the frame over serial
+cartridges/cart_list.h, .cmake the slot table and the source list, written by tools/carts.js from hocus.json
 cartridges/scarf-trick/        written by tools/jsc from games/scarf-trick: scarf_trick.c, scarf_trick.h,
                                assets.h and assets.c. Generated, never edited
 console/jsc_rt.c, jsc_rt.h     the runtime of C written by tools/jsc: JavaScript's integer rules, jsc_fmt, the save blob
@@ -401,8 +402,9 @@ and never writes it.
 
 A cartridge is a `cart_t` (`console/cart.h`): id, title, tagline, blurb,
 manual lines, `init`, `update`, `draw`, `cover` and an optional `digest`.
-The slot table is in `main/main.c`, and today it holds Scarf Trick in slot
-01. The firmware has six slots. The
+The slot table is in `main/main.c`, filled from the list in `hocus.json`
+(`npm run carts` writes `cartridges/cart_list.h`), and today it holds Scarf
+Trick in slot 01. The firmware has six slots. The
 menu shows five cards and slides along, as the emulator's does, with an arrow
 at an edge that has cards beyond it; each place in the row has its palette
 band, and a slide sends the bands to learn their colours again. With `HOCUS_TEST_CART` set (menuconfig, Hocus Pocket console) the

@@ -8,16 +8,17 @@
      npm run firmware -- --music                   also convert the music for the SD card (needs ffmpeg)
      npm run firmware -- --no-check                skip the check against the golden replays
 
-   1. jsc writes the C of every game that has a tools/jsc/carts/<id>.json from its
-      JavaScript as it is now (npm run jsc -- --all).
+   1. The cart lists are written from hocus.json (npm run carts), and jsc writes
+      the C of every game on that list from its JavaScript as it is now
+      (npm run jsc -- --all).
    2. Each of those is held to its golden replay through the laptop's C compiler
       (the "verify" command in its config), so a game whose C would play or draw
       differently stops the build and says where.
    3. ESP-IDF builds the firmware for the board (firmware/build.sh), found at
       $IDF_PATH or ~/esp/esp-idf.
    4. With --flash it is written to the board.
-   The games jsc does not compile yet are built from the C already in
-   firmware/cartridges/, as it last was; the summary names which are which. */
+   Every game in the firmware is on the list in hocus.json, so the summary's
+   list is the whole menu. */
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -26,7 +27,6 @@ const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
 const FW = path.join(ROOT, "firmware");
-const CARTS = path.join(ROOT, "tools", "jsc", "carts");
 const argv = process.argv.slice(2);
 const opt = (name) => { const i = argv.indexOf(name); return i >= 0 ? (argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : true) : null; };
 const board = opt("--board") || "es3n28p";
@@ -47,12 +47,16 @@ if (!fs.existsSync(path.join(FW, "sdkconfig.defaults." + board))) {
 }
 const idf = process.env.IDF_PATH || path.join(os.homedir(), "esp", "esp-idf");
 if (!fs.existsSync(path.join(idf, "export.sh"))) stop("ESP-IDF not found at " + idf + "; install v6.0.2 there or set IDF_PATH");
-const carts = fs.readdirSync(CARTS).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(CARTS, f), "utf8")));
+let carts;
+try { carts = require("./carts.js").all(); } catch (e) { stop(e.message); }
 const t00 = Date.now();
 
 /* 1. the C from the JavaScript */
 let t0 = step("compiling the games to C with jsc");
-let r = run("node", ["tools/jsc/cli.js", "--all"]);
+let r = run("node", ["tools/carts.js"]);
+process.stdout.write(r.out.replace(/^/gm, "   "));
+if (!r.ok) stop("the cart lists could not be written; the message above says why");
+r = run("node", ["tools/jsc/cli.js", "--all"]);
 process.stdout.write(r.out.replace(/^/gm, "   "));
 if (!r.ok) stop("jsc could not compile a game; the message above names the line");
 done(t0, carts.length + " games written");
@@ -106,13 +110,6 @@ if (port) {
 
 /* the summary */
 const fromJs = carts.map((c) => c.id);
-const main = fs.readFileSync(path.join(FW, "main", "main.c"), "utf8");
-const slots = /SLOTS\[\]\s*=\s*\{([\s\S]*?)\};/.exec(main);
 console.log("\n== done in " + ((Date.now() - t00) / 1000).toFixed(0) + " s");
 console.log("   compiled from your JavaScript just now: " + fromJs.join(", "));
-if (slots) {
-  const all = (slots[1].match(/&[A-Z_]+_CART/g) || []).map((s) => s.slice(1, -5).toLowerCase().replace(/_/g, "-"));
-  const old = all.filter((s) => fromJs.indexOf(s) < 0 && s !== "testcart");
-  if (old.length) console.log("   built from their existing C (not compiled by jsc yet): " + old.join(", "));
-}
 if (!port) console.log("   to flash: npm run firmware -- --board " + board + " --flash <port>   (ls /dev/cu.usbmodem*)");

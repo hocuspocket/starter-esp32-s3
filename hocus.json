@@ -1,0 +1,8 @@
+{
+  "standard": 1,
+  "platform": "esp32-s3",
+  "boards": ["es3n28p", "devkitc"],
+  "console_spec": 1,
+  "starter_version": "0.1.0",
+  "carts": ["scarf-trick", "curtain-call"]
+}

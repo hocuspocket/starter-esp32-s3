@@ -270,7 +270,7 @@
         setMuted: function (m) { snd.setMuted(m); },
         destroy: function () { con.teardown(); },
         gesture: function () { snd.poke(); },
-        /* For tools that play the game (games/scarf-trick/tape.js). The compiler drops it. */
+        /* For the game's player (games/scarf-trick/bot.js, through tools/tape.js). The compiler drops it. */
         __bot: function () {
           return { mode: S.mode, x: SX[S.head], y: SY[S.head], dx: S.dx, dy: S.dy, len: S.len, pot: S.pot, lives: S.lives,
             starX: S.starX, starY: S.starY, hatX: S.hatX, hatY: S.hatY, grid: GRID, fw: FW, fh: FH };

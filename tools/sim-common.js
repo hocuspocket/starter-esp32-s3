@@ -2,7 +2,7 @@
 // hash step, the shell's glyphs, PNG snapshots of the framebuffer, and a generic
 // boot that loads the real console shim plus a cartridge's scripts into a node vm.
 //
-// tools/replay.js and a cartridge's tape tool (tools/tape-scarf-trick.js) use it.
+// tools/replay.js, tools/tape.js and tools/shot.js use it.
 
 "use strict";
 

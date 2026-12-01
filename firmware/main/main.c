@@ -20,7 +20,7 @@
 #include "cart.h"
 #include "shell.h"
 #include "testcart.h"
-#include "scarf_trick.h"
+#include "cart_list.h"
 #include "pins.h"
 #include "hal_video.h"
 #include "hal_audio.h"
@@ -39,7 +39,8 @@ static const char *TAG = "hocus";
 #define SLEEP_HOLD_US (3 * 1000 * 1000)   /* Select held alone this long: sleep */
 #define MAX_CATCHUP 4               /* ticks run for one late frame before time is dropped */
 
-/* The slots, in the emulator's order (the script tags in index.html). The
+/* The slots, in the emulator's order: the list in hocus.json, which
+   tools/carts.js writes into cart_list.h (npm run carts). The
    console test has no slot of its own; a build with HOCUS_TEST_CART set
    (menuconfig, Hocus Pocket console) puts it in slot 01, ahead of the
    cartridges, for bringing up a board. */
@@ -47,7 +48,7 @@ static const cart_t *const SLOTS[] = {
 #if CONFIG_HOCUS_TEST_CART
     &TESTCART,
 #endif
-    &SCARF_TRICK_CART,
+    HOCUS_CART_LIST
 };
 #define NSLOTS (sizeof(SLOTS) / sizeof(SLOTS[0]))
 

@@ -1,0 +1,8 @@
+{
+  "id": "scarf-trick",
+  "title": "SCARF TRICK",
+  "tagline": "The rabbit runs, the scarf follows",
+  "by": ["komsky"],
+  "made_with": ["Claude (Anthropic), in Claude Code"],
+  "console_spec": 1
+}

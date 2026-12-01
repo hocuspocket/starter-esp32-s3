@@ -878,9 +878,9 @@
 </script>
 <!-- The console shim: the emulator's stand-in for the console API. It registers nothing. -->
 <script src="runtime/console-shim.js"></script>
-<!-- Cartridges, in slot order: each loads its assets, then its game, which is what registers. -->
-<script src="games/scarf-trick/assets.js"></script>
-<script src="games/scarf-trick/game.js"></script>
+<!-- Cartridges, in slot order: each loads its assets, then its game, which is what registers.
+     The list is written by tools/carts.js from hocus.json (npm run carts). -->
+<script src="games/cart-list.js"></script>
 <script>ROM.boot();</script>
 
 </body>
