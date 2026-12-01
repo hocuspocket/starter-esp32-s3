@@ -41,6 +41,27 @@ the first ESP-IDF build took 68 seconds, and a whole run after that 19 seconds.
 
 ### Installing ESP-IDF (once)
 
+Alternatively, open this repository in a development container using
+`.devcontainer/devcontainer.json`. It pins Espressif's `v6.0.2` image by its
+multi-platform digest and the Node feature by its digest. The setup script
+reads `.devcontainer/.nvmrc`, the same Node version file as `test.yml`, then
+installs the locked npm dependencies without package scripts and Chromium
+with its system packages. Once setup finishes, run `npm run firmware` in
+the container terminal. The first setup and build need network access.
+
+CI can use the same `image` digest. The base ESP-IDF image has no Node feature;
+CI must install the Node version from `.devcontainer/.nvmrc` before running
+`npm run firmware`. `firmware/build.sh` writes its build and sdkconfig under
+`firmware/`. For an isolated check, copy the firmware to a temporary directory
+and invoke `idf.py` there with `-B`, `SDKCONFIG` and `SDKCONFIG_DEFAULTS`, as
+`build.sh` does. Component downloads also write into that temporary copy.
+
+The tag and digest were checked on 2026-12-01. Espressif describes the image
+as "intended for building applications and libraries with specific versions
+of ESP-IDF" in its [v6.0.2 image guide](https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/tools/idf-docker-image.html).
+The tracked documentation and `tools/firmware.js` name 6.0.2. This tree has no
+generated `sdkconfig` or `dependencies.lock` to establish a past build version.
+
 ```
 mkdir -p ~/esp && cd ~/esp
 git clone -b v6.0.2 --recursive https://github.com/espressif/esp-idf.git

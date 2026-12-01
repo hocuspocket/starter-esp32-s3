@@ -52,6 +52,14 @@ if (isDir(".github/ISSUE_TEMPLATE")) fs.readdirSync(path.join(ROOT, ".github/ISS
   .forEach((f) => COMMUNITY.push(".github/ISSUE_TEMPLATE/" + f));
 COMMUNITY.forEach((f) => { if (has(f) && isDir(f)) errs.push(f + " should be a file"); });
 
+/* Automation is optional in a fork, but keeps the same paths when present. */
+[".github/workflows", ".devcontainer"].forEach((d) => {
+  if (has(d) && !isDir(d)) errs.push(d + "/ should be a directory");
+});
+[".github/dependabot.yml", ".devcontainer/devcontainer.json", ".devcontainer/.nvmrc"].forEach((f) => {
+  if (has(f) && isDir(f)) errs.push(f + " should be a file");
+});
+
 /* 2. the manifest */
 let m = null;
 if (has("hocus.json")) {
