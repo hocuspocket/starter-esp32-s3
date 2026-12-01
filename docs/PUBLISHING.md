@@ -5,7 +5,7 @@ GitHub Pages serves the browser player and your firmware downloads.
 
 This publisher is prepared locally. Before its first public use, the maintainer
 must replace the `@v0` bootstrap reference in `publish.yml` with the first
-released version, and replace the pending ESP-IDF image digest in `build.yml`.
+released version. The ESP-IDF image is already pinned by digest.
 
 ## The two settings
 
@@ -19,7 +19,9 @@ released version, and replace the pending ESP-IDF image digest in `build.yml`.
 To publish now, open **Actions**, select **Publish**, click **Run workflow**,
 choose `main`, and click **Run workflow** again. Later pushes to `main` publish
 again. If you renamed your default branch, change the `branches` entry in
-`.github/workflows/publish.yml` to match it.
+`.github/workflows/publish.yml` to match it. That edit changes your fork's console
+digest. Run `node tools/console-digest.js --write` to record the new digest.
+A fork whose digest differs from a released console's is not on a released console.
 
 The completed deployment links to your site. Unless you set a custom domain,
 its address is `https://<your-account>.github.io/<your-repository>/`.
@@ -90,7 +92,7 @@ The workflow creates a draft, builds both boards, tests their packages, verifies
 the recorded hashes, attests the archives, attaches the bundle and publishes.
 Only the final job has an identity token. It checks out no code, installs
 nothing and restores no cache. A manual **Firmware release** run is a dry run:
-it builds and tests, but neither attests nor publishes.
+it builds and verifies both packages. The job with write permissions is skipped.
 
 Release-please uses the repository token. Its release event does not trigger
 a second workflow, so the downstream jobs run in the same workflow. Its release
@@ -100,6 +102,10 @@ release. Keep the draft unpublished until its assets have passed.
 
 ## Sources checked on 2026-12-01
 
+- [ESP32-S3 bootloader](https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/bootloader.html): "located at the address 0x0". The [partition table offset](https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-reference/kconfig-reference.html#config-partition-table-offset) "must be a multiple of 0x1000".
+- [Node version file](https://github.com/actions/setup-node/blob/v7.1.0/docs/advanced-usage.md#node-version-file): "accepts a path to a file containing the version of Node.js". All builds use `.devcontainer/.nvmrc`.
+- [Job conditions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions): "prevent a job from running unless a condition is met".
+- [Component lockfile](https://docs.espressif.com/projects/idf-component-manager/en/latest/reference/dependencies_lock.html): "contains the exact versions of the components selected during dependency resolution".
 - [GitHub Pages settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site): "under 'Source', select GitHub Actions".
 - [GitHub Pages addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages): the table gives `http(s)://<owner>.github.io/<repositoryname>` for project sites.
 - [Workflow controls](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows): "Enable the workflow first to re-run it." The fresh-fork button wording still needs a check on a real fork.

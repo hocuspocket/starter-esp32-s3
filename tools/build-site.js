@@ -49,16 +49,27 @@ function inspect(dir, csv) {
     const [name, type, subtype, offset, length] = l.split(",").map((x) => x.trim());
     return { name, type, subtype, offset: size(offset), bytes: size(length) };
   });
-  const table = parts.find((p) => p.path === args["partition-table"]?.file);
-  const boot = parts.find((p) => p.path === args.bootloader?.file);
-  const app = parts.find((p) => p.path === args.app?.file);
-  if (!table || !boot || !app) fail("flasher arguments do not identify all three required parts");
+  function namedPart(name) {
+    const entry = args[name], matches = parts.filter((p) => p.path === entry?.file);
+    if (matches.length !== 1 || typeof entry.offset !== "string") fail("flasher arguments do not identify " + name);
+    if (matches[0].offset !== size(entry.offset)) fail("flash offset differs from " + name + " build record");
+    return matches[0];
+  }
+  const table = namedPart("partition-table"), boot = namedPart("bootloader"), app = namedPart("app");
+  if (new Set([table, boot, app]).size !== 3) fail("flasher arguments reuse a required part");
+  // ESP-IDF 6.0.2, checked 2026-12-01: the ESP32-S3 bootloader starts at 0x0.
+  // https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/bootloader.html
+  if (boot.offset !== 0) fail("ESP32-S3 bootloader must start at 0x0");
+  // The table defaults to 0x8000; any configured offset must be a multiple of 0x1000.
+  // https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-reference/kconfig-reference.html#config-partition-table-offset
+  if (table.offset % 0x1000 !== 0) fail("partition table offset must be aligned to 0x1000");
   const binary = fs.readFileSync(safe(dir, table.path));
   for (const p of partitions) {
+    const type = { app: 0, data: 1, bootloader: 2, partition_table: 3 }[p.type] ?? size(p.type);
     let match = false;
     for (let i = 0; i + 32 <= binary.length && binary.readUInt16LE(i) === 0x50aa; i += 32) {
       const name = binary.subarray(i + 12, i + 28).toString().replace(/\0.*$/, "");
-      if (name === p.name && binary.readUInt32LE(i + 4) === p.offset && binary.readUInt32LE(i + 8) === p.bytes) match = true;
+      if (name === p.name && binary[i + 2] === type && binary.readUInt32LE(i + 4) === p.offset && binary.readUInt32LE(i + 8) === p.bytes) match = true;
     }
     if (!match) fail("built partition table differs from partitions.csv: " + p.name);
   }

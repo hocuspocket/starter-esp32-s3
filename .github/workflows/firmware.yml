@@ -56,7 +56,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .devcontainer/.nvmrc
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - name: Build and record every output hash
@@ -91,7 +91,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version-file: .devcontainer/.nvmrc
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npx --no-install playwright install --with-deps chromium
@@ -119,7 +119,7 @@ jobs:
   attest-and-release:
     name: Attest and release
     needs: [release-please, build, test]
-    if: always() && !cancelled() && needs.build.result == 'success' && needs.test.result == 'success'
+    if: always() && !cancelled() && github.event_name != 'workflow_dispatch' && needs.build.result == 'success' && needs.test.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
