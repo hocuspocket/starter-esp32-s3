@@ -21,6 +21,10 @@ A Hocus Pocket starter is a repository for one platform that a person forks to m
 | `LICENSE`, `NOTICE` | everyone | the licence of the console's code, and the notice that goes with it. A fork keeps both |
 | `LICENSES/` | everyone | the texts of the other licences used in the repository, each under its short name |
 | `package.json` | tools | `npm test` is the one command that proves the repository |
+| `tools/build-site.js`, `docs/PUBLISHING.md` | publishers | build the playable site and board manifests, and explain the fork settings |
+| `.github/workflows/build.yml`, `publish.yml`, `firmware.yml` | automation | the reusable publisher, its caller and the upstream firmware release |
+| `release-please-config.json`, `.release-please-manifest.json` | releases | version rules and the last released version |
+| `_site/` | generated | the default Pages output, with a generated ignore file; never commit it |
 
 ## Community files
 

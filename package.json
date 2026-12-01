@@ -25,7 +25,8 @@
     "build-music": "node tools/build-music.js",
     "sd-sync": "python3 tools/sd-sync.py",
     "build-wordmark": "node tools/build-wordmark.js",
-    "build-console-tables": "node tools/build-console-tables.js"
+    "build-console-tables": "node tools/build-console-tables.js",
+    "build-site": "node tools/build-site.js"
   },
   "devDependencies": {
     "acorn": "^8.14.0",

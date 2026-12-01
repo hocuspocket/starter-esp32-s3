@@ -37,6 +37,8 @@ npm start
 
 `npm start` serves this folder at http://localhost:8080. Opening `index.html` straight from the disk works too.
 
+To put your fork on GitHub Pages, follow [Publish your fork](docs/PUBLISHING.md).
+
 | Key | Button |
 |---|---|
 | arrows or W A S D | D-pad |
