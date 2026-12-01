@@ -4,5 +4,6 @@
   "tagline": "Bring down the whole silk wall",
   "by": ["komsky"],
   "made_with": ["Claude Sonnet (Anthropic), in Claude Code"],
+  "license": "MIT-0",
   "console_spec": 1
 }

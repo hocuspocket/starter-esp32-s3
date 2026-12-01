@@ -12,7 +12,7 @@ In it:
 
 A game is written once. The same `game.js` runs in the browser and, compiled, on the console, and a recording of the same button presses gives the same frames on both. The tests hold every game to that.
 
-**Status: early.** The emulator runs and the tests pass. The firmware builds for both boards, and this tree has not been flashed to one yet. No licence has been chosen, so nothing here may be copied or reused yet (see Licence). There is no portal to share a game on yet.
+**Status: early.** The emulator runs and the tests pass. The firmware builds for both boards, and this tree has not been flashed to one yet. There is no portal to share a game on yet.
 
 ## The console
 
@@ -126,7 +126,22 @@ Hocus Pocket is made with AI models, and says so. People decide what gets made, 
 
 ## Licence
 
-No licence has been chosen yet. Until a `LICENSE` file is added, no permission to copy, change or reuse this code is given.
+| What | Licence | Its text |
+|---|---|---|
+| Everything not named in a row below: the console's runtime, the compiler, the emulator, the firmware and the tools | Apache-2.0 | `LICENSE`, with `NOTICE` |
+| The documents: every Markdown file outside `hardware/` | CC BY 4.0 | `LICENSES/CC-BY-4.0.txt` |
+| The sample games in `games/` with their C in `firmware/cartridges/`, and the code samples inside the documents | MIT-0 | `LICENSES/MIT-0.txt` |
+| Everything in `hardware/` | CERN-OHL-W v2 | `LICENSES/CERN-OHL-W-2.0.txt` |
+
+**Your game is yours.** A game you add to a fork is your own work, and so is the C that the compiler writes from it. The project claims nothing in either. You choose the game's licence and name it with `license` in its `cart.json` (`docs/STANDARD.md`, Licences). You may keep a game closed, and you may sell it.
+
+**What the console's licence asks.** A copy of the console that you pass on keeps `LICENSE` and `NOTICE`, and a file of the console that you changed says that you changed it. A fork has both files already. A firmware file is a copy too, so publish it beside the repository it was built from.
+
+**The name is not in the licences.** Hocus Pocket, as a name and a logo, belongs to the project. `TRADEMARKS.md` says what you may do with it without asking, and calling your game a Hocus Pocket game is one of those things.
+
+**Crediting the documents.** Name Hocus Pocket and link to the starter they came from.
+
+**Sending a change** to the console or its documents: `CONTRIBUTING.md`.
 
 ## Credits
 

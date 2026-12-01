@@ -15,7 +15,7 @@ Each person decides how they are named here and what is said about their part. U
 Hocus Pocket is made with AI models, and says so. People decide what gets made, test it and answer for it. Models write a great deal of the code, the documents and the games.
 
 - Scarf Trick (`games/scarf-trick/`) was written by Claude (Anthropic) in Claude Code, directed by komsky.
-- Curtain Call (`games/curtain-call/`) was written by Claude Sonnet (Anthropic) in Claude Code, in one pass and from the Spellbook alone, as the first test of that document. Its `game.js`, `assets.js` and `cart.json` are as that agent left them. Its player, `bot.js`, was written afterwards by Claude (Anthropic) in Claude Code. Both were directed by komsky.
+- Curtain Call (`games/curtain-call/`) was written by Claude Sonnet (Anthropic) in Claude Code, in one pass and from the Spellbook alone, as the first test of that document. Its `game.js` and `assets.js` are as that agent left them, and so is its `cart.json` apart from the licence line, which was added afterwards. Its player, `bot.js`, was written afterwards by Claude (Anthropic) in Claude Code. Both were directed by komsky.
 - The replay, tape, picture, cart list and layout tools, the starter standard (`docs/STANDARD.md`), `AGENTS.md` and the Spellbook (`spellbook/`) were written by Claude (Anthropic) in Claude Code, directed by komsky.
 
 Every game says what made it in its `cart.json`, under `made_with`.

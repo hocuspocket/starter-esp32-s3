@@ -48,6 +48,7 @@ The player leaves a game with the console's Home (Escape in the browser, Start w
 | `games/cart-list.js`, `firmware/cartridges/cart_list.h`, `cart_list.cmake` | the lists the builds read | made by `npm run carts`. Never edit them |
 | `CREDITS.md`, `README.md` | who made what, and the front page | add your game |
 | `runtime/`, `firmware/console/`, `firmware/main/`, `tools/`, `index.html`, `docs/`, `spellbook/` | the console, the tools and the documents | leave alone |
+| `LICENSE`, `NOTICE`, `LICENSES/`, `TRADEMARKS.md`, `CONTRIBUTING.md` | the licences, the rule for the name, and how a change is sent | leave alone |
 | `games/scarf-trick/`, `games/curtain-call/` | two complete games. Read them. An AI agent wrote Curtain Call from this document alone, as a test of it | leave alone unless asked |
 | `shots/` | pictures from `tools/shot.js`. Git ignores the folder | look at them |
 
@@ -59,7 +60,7 @@ For the same rules written for people, see `docs/STANDARD.md` (where things are)
 
 ## 4. A complete small game
 
-Three files. Copy them, rename `my-game`, `MY_GAME_ASSETS` and the titles, and reshape the game. The id is lower case words joined by dashes, and it is also the folder's name. The assets' global is the id in capitals with underscores, then `_ASSETS`: `star-catcher` gives `STAR_CATCHER_ASSETS`.
+Three files. Copy them, rename `my-game`, `MY_GAME_ASSETS` and the titles, and reshape the game. The code in this document is under MIT-0, which asks for nothing, so a game that began as a copy of it has no conditions on it. The id is lower case words joined by dashes, and it is also the folder's name. The assets' global is the id in capitals with underscores, then `_ASSETS`: `star-catcher` gives `STAR_CATCHER_ASSETS`.
 
 `games/my-game/cart.json`
 
@@ -700,6 +701,7 @@ Hocus Pocket is built with AI models and is proud of it. So every game says what
 | `carts: ... is behind hocus.json` | the lists are older than `hocus.json` | `npm run carts` |
 | `carts: ... would share the C prefix` | two ids have the same initials | add `"build": { "prefix": "xy" }` to your `cart.json` |
 | `layout: 1 thing out of place`, then a line about your game | a file is missing, a folder in `games/` is not listed in `hocus.json`, or `cart.json` and `game.js` disagree on the title or tagline | do what the line says |
+| `layout`: `"license" is needed before the game is shared` | `check-layout.js --share` was run, and the game names no licence | the licence is its owner's choice. Ask which, then add `"license"` to `cart.json` (`docs/STANDARD.md`, Licences) |
 | `portlint FAILED`, a line marked `[pass 1]` or `[pass 2]` | `Date`, `window`, `document`, `fetch`, `setTimeout`, a decimal number or a `/` is in `game.js` | use the console's calls and whole numbers |
 | `portlint FAILED`, a line marked `[pass 3]` | a long dash is in a text file you wrote, a comment or a JSON file included | use a comma, a colon or a full stop |
 | `the C in firmware/cartridges/<id> is not what game.js compiles to now` | you changed the game and did not recompile | `npm run jsc -- <id>` |
@@ -734,7 +736,7 @@ Then report what is true: what the game is, the last lines of `npm test`, and an
 
 ## 18. What is not here yet
 
-- **Sharing.** There is no portal to list a game on yet, and this repository has no licence file yet. Do not push, publish or open a pull request unless the person you are working for asks. `node tools/check-layout.js --share` is the check a repository will have to pass first.
+- **Sharing.** There is no portal to list a game on yet. Do not push, publish or open a pull request unless the person you are working for asks. A game needs a licence before it is shared, named by `license` in its `cart.json`. That choice belongs to the person: ask, and leave the key out until you have an answer. `node tools/check-layout.js --share` is the check a repository has to pass first, and `docs/STANDARD.md` has the licences a shared game may carry.
 - **Music from files**, as said in section 8.
 - **`switch`**, functions as values, lookups by a text key, and lists that drop an item from the middle are not in the compiler yet.
 - **Hardware files.** `hardware/` says where a case and wiring will go. They are not in yet.

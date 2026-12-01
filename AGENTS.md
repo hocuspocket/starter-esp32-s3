@@ -46,6 +46,7 @@ npm start                            play in a browser at http://localhost:8080
 - **Look at it.** The tests prove that a game plays the same in JavaScript and in C. They cannot tell whether it is any good, whether the text fits the screen, or whether the score is right: a sum that is wrong in both passes them all.
 - **Say what made it.** Hocus Pocket is built with AI models and is proud of it. Put your model and tool in `made_with` in the game's `cart.json`, and add the game to `CREDITS.md`. If you commit, keep the co-author line your tool adds.
 - **Stay local.** Do not push, publish or open a pull request unless the person asks. Sharing is not open yet (Spellbook, section 18).
+- **The licence is the person's.** A game's licence is its owner's choice. Do not add `license` to a `cart.json`, or change one, unless the person says which. `LICENSE`, `NOTICE`, `LICENSES/` and `TRADEMARKS.md` stay as they are.
 - **Write plainly.** No long dashes in any text file: the lint fails on them. Use a comma, a colon or a full stop.
 
 ## Where else to look

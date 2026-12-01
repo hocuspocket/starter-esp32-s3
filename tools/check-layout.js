@@ -6,7 +6,8 @@
 
      node tools/check-layout.js            what npm test runs
      node tools/check-layout.js --share    also what a repository needs before it is shared:
-                                           a LICENSE, and a licence named for each game
+                                           LICENSE and NOTICE, and for each game a licence
+                                           named in its cart.json, with the licence's text
 
    It reads; it changes nothing. */
 "use strict";
@@ -18,6 +19,9 @@ const SG = require("./sim-common.js");
 const ROOT = carts.ROOT;
 const SHARE = process.argv.indexOf("--share") >= 0;
 const STANDARD = 1;
+/* What a game shared in the open may carry, and where the text of each is kept (docs/STANDARD.md, Licences). */
+const OPEN = ["MIT-0", "MIT", "Apache-2.0"];
+const licenceText = (name, dir) => name === "Apache-2.0" ? "LICENSE" : name === "MIT" ? dir + "LICENSE" : "LICENSES/" + name + ".txt";
 const errs = [];
 const has = (rel) => fs.existsSync(path.join(ROOT, rel));
 const isDir = (rel) => has(rel) && fs.statSync(path.join(ROOT, rel)).isDirectory();
@@ -73,7 +77,15 @@ ids.forEach((id) => {
   if (!strings(c.by) || !c.by.length) errs.push(dir + "cart.json: \"by\" should name who made the game");
   if (!strings(c.made_with)) errs.push(dir + "cart.json: \"made_with\" should list the models and tools that made the game (an empty list means it was made by hand)");
   if (m && c.console_spec !== m.console_spec) errs.push(dir + "cart.json: \"console_spec\" should be " + m.console_spec + ", as in hocus.json");
-  if (SHARE && (typeof c.licence !== "string" || !c.licence.trim())) errs.push(dir + "cart.json: \"licence\" is needed before the game is shared");
+  /* the game's licence is its owner's choice, so the key may be absent until the game is shared */
+  if (c.licence !== undefined) errs.push(dir + "cart.json: the key is \"license\", spelled as in package.json");
+  const named = typeof c.license === "string" && c.license.trim() !== "";
+  if (c.license !== undefined && !named) errs.push(dir + "cart.json: \"license\" should be a licence's short name, such as \"MIT-0\"");
+  if (SHARE && c.license === undefined && c.licence === undefined) errs.push(dir + "cart.json: \"license\" is needed before the game is shared, and the game's owner chooses it");
+  if (SHARE && named) {
+    if (OPEN.indexOf(c.license) < 0) errs.push(dir + "cart.json: \"license\" is " + JSON.stringify(c.license) + "; a game shared in the open carries MIT-0, MIT or Apache-2.0");
+    else if (!has(licenceText(c.license, dir))) errs.push("missing " + licenceText(c.license, dir) + ", the text of the licence that " + dir + "cart.json names");
+  }
   if (!has(dir + "assets.js") || !has(dir + "game.js")) return;
   /* what cart.json says is what the game registers: the portal reads the first without running the second */
   try {
@@ -87,6 +99,7 @@ ids.forEach((id) => {
 
 /* 4. before sharing */
 if (SHARE && !has("LICENSE")) errs.push("missing LICENSE: nobody may copy or change a repository that has none");
+if (SHARE && !has("NOTICE")) errs.push("missing NOTICE: the licence asks that a copy of the console keeps it");
 
 if (errs.length) {
   console.error("layout: " + errs.length + " thing" + (errs.length > 1 ? "s" : "") + " out of place (docs/STANDARD.md)");
