@@ -6,9 +6,10 @@ permissions: {}
 # data and hostile fixtures before fork firmware can be called verified.
 jobs:
   setup:
+    name: Check Pages is set up
     runs-on: ubuntu-24.04
     permissions:
-      pages: read
+      pages: read # Read whether Pages uses GitHub Actions as its source.
     steps:
       - name: Check the Pages source
         env:
@@ -27,6 +28,7 @@ jobs:
           fi
 
   firmware:
+    name: Build firmware
     needs: setup
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -64,6 +66,7 @@ jobs:
           retention-days: 7
 
   site:
+    name: Build the site
     needs: firmware
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -95,12 +98,13 @@ jobs:
           include-hidden-files: true
 
   deploy:
+    name: Deploy to Pages
     needs: site
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      pages: write
-      id-token: write
+      pages: write # Deploy the built site to Pages.
+      id-token: write # Pages asks for this run's identity before it deploys.
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

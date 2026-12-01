@@ -11,11 +11,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release-please:
+    name: Cut a version
     if: github.repository == 'hocuspocket/starter-esp32-s3' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # Create the release and its tag.
+      pull-requests: write # Open and update the release pull request.
     outputs:
       created: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
@@ -28,6 +29,7 @@ jobs:
           manifest-file: .release-please-manifest.json
 
   build:
+    name: Build firmware
     needs: release-please
     if: >-
       always() && !cancelled() &&
@@ -75,6 +77,7 @@ jobs:
           retention-days: 7
 
   test:
+    name: Check the build
     needs: [release-please, build]
     if: always() && !cancelled() && needs.build.result == 'success'
     runs-on: ubuntu-24.04
@@ -114,14 +117,15 @@ jobs:
           node tools/build-site.js --verify-firmware checked/devkitc
 
   attest-and-release:
+    name: Attest and release
     needs: [release-please, build, test]
     if: always() && !cancelled() && needs.build.result == 'success' && needs.test.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: write # Upload the firmware files to the release.
+      id-token: write # Sign the attestation with this run's identity.
+      attestations: write # Store the attestation.
     steps:
       # No checkout, package installation, cache or execution of downloaded code.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
