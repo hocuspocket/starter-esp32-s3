@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Spellbook
+    url: https://github.com/hocuspocket/starter-esp32-s3/blob/main/spellbook/SPELLBOOK.md
+    about: Read the console, language and game-making guide.
+  - name: Private vulnerability report
+    url: https://github.com/hocuspocket/starter-esp32-s3/security/advisories/new
+    about: Report security vulnerabilities privately.

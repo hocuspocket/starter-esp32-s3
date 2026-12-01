@@ -1,0 +1,35 @@
+name: Bug
+description: Report a problem with the console or its tools.
+body:
+- type: markdown
+  attributes:
+    value: An AI agent may read and label this issue; people decide.
+- type: textarea
+  id: happened
+  attributes:
+    label: What happened?
+    description: Give steps to reproduce, what you expected and what happened. Do
+      not include security vulnerabilities.
+  validations:
+    required: true
+- type: textarea
+  id: game-tool
+  attributes:
+    label: Which game or tool?
+    description: Name it and give the version or commit.
+  validations:
+    required: true
+- type: textarea
+  id: environment
+  attributes:
+    label: Browser or board
+    description: Give the browser and operating system, or board and firmware version.
+  validations:
+    required: true
+- type: textarea
+  id: tests
+  attributes:
+    label: Last lines of npm test
+    description: Paste the last lines, or say why you could not run it.
+  validations:
+    required: true

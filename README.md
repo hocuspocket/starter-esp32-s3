@@ -133,6 +133,8 @@ Hocus Pocket is made with AI models, and says so. People decide what gets made, 
 | The sample games in `games/` with their C in `firmware/cartridges/`, and the code samples inside the documents | MIT-0 | `LICENSES/MIT-0.txt` |
 | Everything in `hardware/` | CERN-OHL-W v2 | `LICENSES/CERN-OHL-W-2.0.txt` |
 
+`CODE_OF_CONDUCT.md` adapts Contributor Covenant 3.0 under CC BY-SA 4.0, as its attribution states. That text is outside the documents licence above.
+
 **Your game is yours.** A game you add to a fork is your own work, and so is the C that the compiler writes from it. The project claims nothing in either. You choose the game's licence and name it with `license` in its `cart.json` (`docs/STANDARD.md`, Licences). You may keep a game closed, and you may sell it.
 
 **What the console's licence asks.** A copy of the console that you pass on keeps `LICENSE` and `NOTICE`, and a file of the console that you changed says that you changed it. A fork has both files already. A firmware file is a copy too, so publish it beside the repository it was built from.

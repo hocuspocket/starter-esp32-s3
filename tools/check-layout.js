@@ -44,6 +44,14 @@ FILES.forEach(([f, what]) => { if (!has(f) || isDir(f)) errs.push("missing " + f
 if (isDir("hardware") && !has("hardware/README.md")) errs.push("hardware/ needs a README.md that lists what is in it");
 if (has("AGENTS.md") && fs.readFileSync(path.join(ROOT, "AGENTS.md"), "utf8").indexOf("spellbook/SPELLBOOK.md") < 0) errs.push("AGENTS.md does not point at spellbook/SPELLBOOK.md");
 
+/* Community files belong to this repository's maintainers, not to every fork. */
+const COMMUNITY = ["SECURITY.md", "CODE_OF_CONDUCT.md", "MAINTAINERS", "CONTRIBUTING.md",
+  ".github/CODEOWNERS", ".github/pull_request_template.md"];
+if (isDir(".github/ISSUE_TEMPLATE")) fs.readdirSync(path.join(ROOT, ".github/ISSUE_TEMPLATE"))
+  .filter((f) => f.endsWith(".yml"))
+  .forEach((f) => COMMUNITY.push(".github/ISSUE_TEMPLATE/" + f));
+COMMUNITY.forEach((f) => { if (has(f) && isDir(f)) errs.push(f + " should be a file"); });
+
 /* 2. the manifest */
 let m = null;
 if (has("hocus.json")) {

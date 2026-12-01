@@ -1,0 +1,20 @@
+name: Game idea
+description: Discuss an idea for a game to make in a fork.
+body:
+- type: markdown
+  attributes:
+    value: An AI agent may read and label this issue; people decide.
+- type: textarea
+  id: idea
+  attributes:
+    label: What is the game?
+    description: Describe the aim, controls and how a player wins or loses.
+  validations:
+    required: true
+- type: textarea
+  id: help
+  attributes:
+    label: What help would you like?
+    description: Games live in starter forks. Say what you need to get started.
+  validations:
+    required: true

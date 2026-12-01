@@ -22,6 +22,12 @@ A Hocus Pocket starter is a repository for one platform that a person forks to m
 | `LICENSES/` | everyone | the texts of the other licences used in the repository, each under its short name |
 | `package.json` | tools | `npm test` is the one command that proves the repository |
 
+## Community files
+
+Starters carry `SECURITY.md`, `CODE_OF_CONDUCT.md`, `MAINTAINERS`, `.github/CODEOWNERS`, `.github/ISSUE_TEMPLATE/*.yml` and `.github/pull_request_template.md`. They explain private reporting, conduct, human ownership and how to send a change. `CONTRIBUTING.md` states the contribution terms.
+
+These files are optional in a fork. A fork may use its own maintainers and reporting routes. It does not need the organisation's `CODEOWNERS` to pass the layout check. Optional community paths, when present, must be files. Issue forms live in `.github/ISSUE_TEMPLATE/`.
+
 The platform's own code has no fixed place, because platforms differ. In this starter it is `firmware/` and `runtime/`.
 
 ## A game is one folder

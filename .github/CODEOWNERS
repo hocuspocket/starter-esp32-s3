@@ -1,0 +1,31 @@
+# Every path has a human owner. Later rules keep that owner explicit.
+* @komsky
+
+# L0: only a session the owner starts may change these controls.
+/.github/workflows/ @komsky
+/.github/CODEOWNERS @komsky
+/AGENTS.md @komsky
+/CLAUDE.md @komsky
+
+# L1: propose a change; the owner approves it with evidence.
+/README.md @komsky
+/CONTRIBUTING.md @komsky
+/SECURITY.md @komsky
+/CODE_OF_CONDUCT.md @komsky
+/MAINTAINERS @komsky
+/.github/ISSUE_TEMPLATE/ @komsky
+/.github/pull_request_template.md @komsky
+/LICENSE @komsky
+/LICENSES/ @komsky
+/NOTICE @komsky
+/TRADEMARKS.md @komsky
+/tools/ @komsky
+/runtime/ @komsky
+/firmware/ @komsky
+/docs/ @komsky
+/spellbook/ @komsky
+/hocus.json @komsky
+/games/ @komsky
+/CREDITS.md @komsky
+/package.json @komsky
+/package-lock.json @komsky
