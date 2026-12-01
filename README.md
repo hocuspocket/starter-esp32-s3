@@ -134,6 +134,7 @@ Hocus Pocket is made with AI models, and says so. People decide what gets made, 
 | The documents: every Markdown file outside `hardware/` | CC BY 4.0 | `LICENSES/CC-BY-4.0.txt` |
 | The sample games in `games/` with their C in `firmware/cartridges/`, and the code samples inside the documents | MIT-0 | `LICENSES/MIT-0.txt` |
 | Everything in `hardware/` | CERN-OHL-W v2 | `LICENSES/CERN-OHL-W-2.0.txt` |
+| The fonts in `fonts/` | SIL Open Font License 1.1 | `LICENSES/OFL-ArchivoBlack.txt`, `LICENSES/OFL-IBMPlexMono.txt`, `LICENSES/OFL-IBMPlexSans.txt` |
 
 `CODE_OF_CONDUCT.md` adapts Contributor Covenant 3.0 under CC BY-SA 4.0, as its attribution states. That text is outside the documents licence above.
 

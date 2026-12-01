@@ -71,6 +71,7 @@ if (m) {
   if (typeof m.platform !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(m.platform)) errs.push("hocus.json: \"platform\" should be a short name such as \"esp32-s3\"");
   if (!strings(m.boards) || !m.boards.length) errs.push("hocus.json: \"boards\" should list at least one board");
   if (!Number.isInteger(m.console_spec)) errs.push("hocus.json: \"console_spec\" should be the number of the console spec the games are written for");
+  if (typeof m.console_digest !== "string" || !/^[a-f0-9]{64}$/.test(m.console_digest)) errs.push("hocus.json: console_digest should be a SHA-256; run node tools/console-digest.js --write");
   if (typeof m.starter_version !== "string") errs.push("hocus.json: \"starter_version\" should be the version of the starter this repository is, or was forked from");
   if (!strings(m.carts) || !m.carts.length) errs.push("hocus.json: \"carts\" should list at least one game");
   else ids = m.carts;
