@@ -1,0 +1,8 @@
+# Name,   Type, SubType, Offset,  Size
+# The same NVS and PHY offsets as the default table, so saves survive, and an
+# 8 MB application: the console, the Bluetooth stack and the cartridges with
+# their tables. The music is on the SD card, so the other 8 MB of the flash
+# is spare.
+nvs,      data, nvs,     0x9000,  0x6000,
+phy_init, data, phy,     0xf000,  0x1000,
+factory,  app,  factory, 0x10000, 8M,

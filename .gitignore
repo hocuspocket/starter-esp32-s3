@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+.omc/
+*.wav
+tools/smoke-*.png
+tools/jsc/test/out/
+firmware/build/
+firmware/build-*/
+firmware/sdcard/
+firmware/sdkconfig
+firmware/sdkconfig.*
+!firmware/sdkconfig.defaults
+!firmware/sdkconfig.defaults.*
+firmware/managed_components/
+firmware/dependencies.lock
+__pycache__/

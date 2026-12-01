@@ -1,0 +1,2 @@
+# ESP32-S3 DevKitC with the GMT020-02 panel and nine GPIO buttons.
+CONFIG_HOCUS_BOARD_DEVKITC=y

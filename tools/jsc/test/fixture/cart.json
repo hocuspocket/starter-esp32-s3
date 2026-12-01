@@ -1,0 +1,12 @@
+{
+  "id": "jsc-test",
+  "source": "tools/jsc/test/fixture/game.js",
+  "assets": ["tools/jsc/test/fixture/assets.js"],
+  "assetGlobals": { "JSC_TEST_ASSETS": "assets.c" },
+  "prefix": "jt",
+  "out": "tools/jsc/test/out",
+  "game": "jsc_test.c",
+  "header": "jsc_test.h",
+  "symbol": "JSC_TEST_CART",
+  "manual": "MAN"
+}

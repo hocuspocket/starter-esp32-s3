@@ -1,0 +1,232 @@
+# Building the console firmware
+
+The games are written in JavaScript and played in the browser first. When you
+want them on the ESP32-S3 handheld, one command turns them into firmware:
+
+```
+npm run firmware
+```
+
+This guide covers what to install, how that command works, how to flash a board,
+and what to do when it stops. For the deep detail of the firmware itself, see
+`firmware/README.md`. For the compiler's own rules, see `tools/jsc/README.md`.
+
+## How it fits together
+
+```
+games/<id>/game.js  ──►  tools/jsc (the compiler)  ──►  firmware/cartridges/<id>/*.c  ──►  ESP-IDF  ──►  firmware .bin  ──►  the board
+     (you edit this)        JavaScript to C              (generated, never edited)        build            flash
+```
+
+You only edit the JavaScript. The C in `firmware/cartridges/scarf-trick/` is
+written by the compiler and starts with a "GENERATED FILE. DO NOT EDIT." header.
+
+Before it builds anything, the command replays every compiled game through the
+laptop's C compiler and compares it with a recording (a "golden"), tick by tick,
+in game state and in pixels. If the C would play or draw a single pixel
+differently, the build stops and says where. On the machine this was written on
+the first ESP-IDF build took 68 seconds, and a whole run after that 19 seconds.
+
+## What you need
+
+| | |
+|---|---|
+| A Mac or Linux machine | Windows works through WSL. |
+| Node.js 20 or newer | Then `npm install` in the repo (it installs Playwright and acorn), and `npx playwright install chromium` once for the browser checks in `npm test`. |
+| A C compiler | `xcode-select --install` on a Mac, `sudo apt install build-essential` on Linux. Used for the checks. |
+| Python 3 | For the serial tools. Nothing to pip-install. |
+| ESP-IDF v6.0.2 | Espressif's toolchain, in `~/esp/esp-idf` (see below). |
+| ffmpeg | Only to convert music for the SD card. `brew install ffmpeg` or `sudo apt install ffmpeg`. |
+| A board | The LCDWIKI ES3N28P (2.8 inch, speaker, microSD), or the ESP32-S3 DevKitC with the GMT020-02 panel. Wiring is in `firmware/README.md`. |
+
+### Installing ESP-IDF (once)
+
+```
+mkdir -p ~/esp && cd ~/esp
+git clone -b v6.0.2 --recursive https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32s3
+```
+
+The firmware command finds it at `~/esp/esp-idf` by itself. If you put it
+elsewhere, set `IDF_PATH` to that folder. The first build also fetches three
+Espressif components (`led_strip`, `esp_lcd_ili9341`, `esp_codec_dev`), so it
+needs the network once.
+
+## Quick start
+
+From the repository's folder:
+
+```
+npm install
+npm run firmware                       # build for the ES3N28P
+npm run firmware -- --flash <port>     # build and flash the board on <port>
+```
+
+The board's port is `/dev/cu.usbmodem…` on a Mac (`ls /dev/cu.usbmodem*`) and
+`/dev/ttyACM0` on Linux. On Linux, add yourself to the `dialout` group once
+(`sudo usermod -aG dialout $USER`, then log out and in) so you can open it.
+
+A successful run ends like this:
+
+```
+== building the firmware for es3n28p with ESP-IDF
+   built firmware/build-es3n28p/hocuspocket.bin, 0.74 MB of 8 MB (15.7 s)
+
+== done in 19 s
+   compiled from your JavaScript just now: scarf-trick
+```
+
+## The everyday flow
+
+1. **Work on a game in the browser.** Open `index.html`, or run `npm start` and
+   open the address it prints. Change `games/<id>/game.js`, then refresh.
+2. **Regenerate its C.** `npm run jsc -- <id>`. A real compile error (something
+   jsc cannot turn into C) stops here, with the line and what to write instead.
+3. **If you changed how a game looks or plays on purpose,** record its tape and
+   bless its golden again, so the check compares against the new behaviour. For
+   Scarf Trick: `node tools/tape-scarf-trick.js`, then
+   `node tools/replay.js scarf-trick --write`. Look at the game first: blessing
+   records whatever it does now.
+4. **Check it.** `npm test` runs every check. It fails while a game's C is
+   behind its JavaScript, and while either leaves the golden.
+5. **When you want it on the console,** run `npm run firmware`, flash, and commit
+   the regenerated C under `firmware/cartridges/` with your change.
+
+## `npm run firmware` in detail
+
+| Option | What it does |
+|---|---|
+| *(none)* | Compile, check, build for the ES3N28P. |
+| `--board devkitc` | Build for the DevKitC instead. |
+| `--flash <port>` | Flash the board after building. Close the serial pad or any monitor first: only one program can hold the port. |
+| `--music` | Also convert the music to the console's format, in `firmware/sdcard/` (needs ffmpeg). |
+| `--no-check` | Skip the comparison with the goldens. Faster, but you lose the guarantee. |
+
+Its four steps, which you can also run one at a time:
+
+```
+npm run jsc -- --all                     # 1. JavaScript to C for every cartridge with a config
+node tools/replay.js scarf-trick         # 2. hold a cartridge's JavaScript and its C to the golden (about 4 s)
+cd firmware && source ~/esp/esp-idf/export.sh && ./build.sh es3n28p build   # 3. the ESP-IDF build
+./build.sh es3n28p -p <port> flash       # 4. flash
+```
+
+## Music and the SD card
+
+The music is not in the firmware. It lives on the board's microSD card, as IMA
+ADPCM files the console streams. No track ships with this tree yet. Once there
+is one (`audio/menu.mp3` for the menu, `games/<id>/audio/<name>.mp3` for a
+cartridge), with the card in the board and the board on USB:
+
+```
+npm run build-music     # every MP3 in the repo to the console's format, in firmware/sdcard/ (needs ffmpeg)
+npm run sd-sync         # copy firmware/sdcard onto the card over the USB cable, skipping what is already there
+```
+
+Without the card the games run with their chip sound effects and no music.
+
+## Playing on the board
+
+The easiest pad is the computer's own keyboard over the USB cable:
+`python3 tools/serial-pad.py`. The arrows are the D-pad, A S D F (or Z X C V) are
+A, B, C and D, Enter is Start, Esc goes home and M mutes. A Bluetooth LE keyboard
+also pairs with the console by itself. For real buttons, wire an MCP23017 button
+pad to the ES3N28P's I2C bus, or nine GPIO buttons to the DevKitC
+(`firmware/README.md`, Wiring).
+
+To see how fast a game runs, read the stats line the firmware prints over USB
+once a second: the tick rate, the frame rate, and the worst update and draw
+times. To capture one with nobody at the desk:
+
+```
+python3 tools/serial-pad.py --script "right:150 wait:300 enter:60 wait:1200" --log board.log
+```
+
+F12 makes the console print the current frame, and
+`python3 tools/board-shot.py board.log shot.png` turns it into a PNG.
+
+## What is on the console today
+
+| Slot | Game | Where its C comes from |
+|---|---|---|
+| 01 | Scarf Trick | compiled from the JavaScript by jsc |
+
+A build with `HOCUS_TEST_CART` set (menuconfig, Hocus Pocket console) puts the
+console test in slot 01 and Scarf Trick in 02. The other slots show EMPTY.
+
+The browser's wheel menu is web only for now; the console shows a sliding row
+of cards. The image is 0.74 MB for the ES3N28P and 0.58 MB for the DevKitC, in
+an 8 MB application partition.
+
+### Nobody has run this tree on a board yet
+
+The firmware in this tree builds for both boards. It has not been flashed. The
+console's code ran on both boards before this repository began
+(`firmware/README.md` has those measurements), but the first flash of this tree
+is still to do, and it is the measurement to make first. Flash, start the
+serial pad with a log, play Scarf Trick for a minute, and read the stats lines:
+
+```
+python3 tools/serial-pad.py --log board.log
+grep -i "draw" board.log | tail -20
+```
+
+The stats line has the tick rate, the frames a second, and the worst update and
+draw times. The budget is 4 ms for update and 8 ms for draw; a game that redraws
+the whole screen is held near 30 frames a second by the display link. Report the
+figures and they go into `firmware/README.md`.
+
+## When the build stops
+
+| What it says | What it means and what to do |
+|---|---|
+| `jsc <game>: … : a … is not in the subset` | The game's JavaScript uses something the compiler cannot turn into C (division with `/`, a decimal number, `switch`, a function used as a value…). The message gives the line and what to write instead. `tools/jsc/README.md` lists the subset. |
+| `… does not match its golden` | The C or the JavaScript plays or draws differently from the recording. If you changed the game on purpose, bless its golden again (`node tools/replay.js <id> --write`, after recording a new tape if the rules moved), then rerun. If you did not, and the JavaScript matches while the C does not, it is a compiler bug: keep the output and report it. |
+| `cartridge stopped: game.js line N pushes past the room of …` | An array grew past the size jsc gave it. Give that array a `capacity` in `tools/jsc/carts/<game>.json`. |
+| `jsc check: game.js line N stores …` | A number the JavaScript keeps outgrew 32 bits, found by the replay's second build. Mask it in the JavaScript. |
+| `ESP-IDF not found at …` | Install it as above, or set `IDF_PATH`. |
+| `the firmware did not build` | The log's path is printed. Most often a stale build folder: delete `firmware/build-<board>/` and rerun. |
+| `flashing failed` | Wrong port, or another program (the serial pad, a monitor) holds it. |
+
+## Writing JavaScript the compiler accepts
+
+A game written to the console API (`const con = HOCUS(api)`, as Scarf Trick is)
+is nearly always compilable already. The rules that matter:
+
+- Whole numbers only: no decimals, and divide with `con.fx.div` or a shift, never `/`.
+- Name your functions (`function step() { … }`). Inline functions are fine in
+  set-up code, which jsc runs at compile time, but not in code that runs every tick.
+- Objects keep their shape: give every field a value when you create the object.
+- Arrays that grow use `push`. An array whose size jsc cannot count gets room for
+  16 unless you set a `capacity`.
+- Strings are for text on the screen: build them with `+`, compare them with `===`.
+- No `switch`, `try`, `for…in`, template strings or `this` yet.
+- Two calls with an effect, such as `rng.range` and `input.take`, do not go in one
+  branch of `&&`, `||` or `?:`. Put them in separate statements.
+- Everything outside the game comes from the console API: drawing, sound, input,
+  random numbers, saving.
+
+`npm run jsc -- --check-all` compiles every game without writing anything, and
+tells you at once if something is outside the rules.
+
+## Adding a cartridge
+
+1. Write `games/<id>/assets.js` and `games/<id>/game.js` (`docs/CARTRIDGE-API.md`
+   has a skeleton) and add both to `index.html` as script tags before
+   `ROM.boot()`. Play it in the browser.
+2. Add `tools/jsc/carts/<id>.json`. Copy `scarf-trick.json` and change the names,
+   the source, the asset files and the output folder.
+3. Run `npm run jsc -- <id>` and fix what it reports.
+4. Give it a tape, `tools/replays/<id>.tape.json`: one number per tick, the
+   buttons held in bits 0 to 9 and the presses in bits 16 to 25.
+   `tools/tape-scarf-trick.js` makes Scarf Trick's by playing the game with a
+   small bot, which is the pattern to copy. Then bless the golden with
+   `node tools/replay.js <id> --write`, and add `node tools/replay.js <id>` to
+   the `test` script in `package.json`.
+5. Add its `.c` files to `firmware/main/CMakeLists.txt` with `-fwrapv`, its
+   header to `firmware/main/main.c`, and its cartridge to the slot table there.
+6. `npm test`, then `npm run firmware`.
+
+Not yet in the compiler: `switch`, inline functions in per-tick code, lookups
+by name, arrays that `splice`. A game that needs one of them waits for the
+compiler or is written without it.

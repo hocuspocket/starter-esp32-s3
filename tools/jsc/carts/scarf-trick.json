@@ -1,0 +1,21 @@
+{
+  "id": "scarf-trick",
+  "source": "games/scarf-trick/game.js",
+  "assets": [
+    "games/scarf-trick/assets.js"
+  ],
+  "assetGlobals": {
+    "SCARF_TRICK_ASSETS": "assets.c"
+  },
+  "prefix": "st",
+  "out": "firmware/cartridges/scarf-trick",
+  "game": "scarf_trick.c",
+  "header": "scarf_trick.h",
+  "symbol": "SCARF_TRICK_CART",
+  "manual": "MANUAL",
+  "verify": [
+    "node",
+    "tools/replay.js",
+    "scarf-trick"
+  ]
+}

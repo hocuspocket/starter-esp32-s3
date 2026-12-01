@@ -1,0 +1,139 @@
+menu "Hocus Pocket console"
+
+    choice HOCUS_BOARD
+        prompt "Board"
+        default HOCUS_BOARD_DEVKITC
+        help
+            Which hardware the firmware is built for. Every pin and the
+            display's tuning follow from this in main/pins.h.
+
+        config HOCUS_BOARD_DEVKITC
+            bool "ESP32-S3 DevKitC, GMT020-02 ST7789 panel, nine GPIO buttons (no D yet)"
+
+        config HOCUS_BOARD_ES3N28P
+            bool "LCDWIKI ES3N28P or ES3C28P, 2.8 inch ILI9341V display board"
+    endchoice
+
+    config HOCUS_BLE_KEYBOARD
+        bool "A Bluetooth LE keyboard as the pad"
+        default y
+        help
+            The console scans for a Bluetooth LE keyboard in pairing mode,
+            bonds with it and maps its keys onto the ten buttons, the way
+            the emulator maps a computer's keyboard. The ESP32-S3 has no
+            classic Bluetooth, so the keyboard must be a Bluetooth LE one.
+
+    config HOCUS_LED_HEARTBEAT
+        bool "Blink the board's LED while the console runs"
+        default y
+        help
+            The WS2812 is set once a second, as the stats line prints, so a
+            board that has hung shows it. Off, the LED is kept dark.
+
+    config HOCUS_LCD_ROTATE_180
+        bool "Turn the picture 180 degrees"
+        default n
+        help
+            For a board mounted the other way up: flips both of the panel's
+            mirrors from what main/pins.h gives, so the picture turns half
+            a turn. Done by the panel itself, so it costs nothing per frame.
+
+    config HOCUS_MCP23017_PAD
+        bool "An MCP23017 button pad on the I2C bus"
+        depends on HOCUS_BOARD_ES3N28P
+        default y
+        help
+            Ten real buttons on an MCP23017 I/O expander, on the board's own
+            I2C bus (SDA GPIO 16, SCL GPIO 15, shared with the ES8311), so no
+            GPIO is used. Each button goes from its expander pin to ground;
+            the expander's pull-ups are turned on. Which pin is which button
+            is in main/pins.h (MCP_PIN_*): by default GPA0 to GPA3 are up,
+            down, left and right, GPA4 to GPA6 are A, B and C (X on an Xbox
+            layout pad), GPB0 to GPB2 are D (Y), Start and Select. GPA7 and
+            GPB7 are left free: the datasheet gives them as outputs only.
+            It works alongside the keyboard, the serial pad and BOOT. An
+            expander that is not there is logged and looked for once a
+            second, so the pad can be plugged in after boot.
+
+    config HOCUS_MCP23017_ADDR
+        hex "The MCP23017's I2C address"
+        depends on HOCUS_MCP23017_PAD
+        default 0x20
+        range 0x20 0x27
+        help
+            0x20 with A0, A1 and A2 tied to ground; each pin tied high adds
+            1, 2 or 4.
+
+    config HOCUS_SLEEP
+        bool "Deep sleep"
+        depends on HOCUS_BOARD_ES3N28P
+        default y
+        help
+            The console goes to deep sleep after HOCUS_SLEEP_IDLE_MIN minutes
+            with no button pressed, when Select is held alone for three
+            seconds, or from the menu with Select. The screen goes dark at
+            once; the chip sleeps when every button is up. Any button of the
+            MCP23017 pad wakes it if the expander's interrupt (ITA or ITB)
+            is wired to PIN_MCP_INT in main/pins.h; RST always does. Waking
+            is a fresh boot: saves are kept, a game in progress is not. BOOT
+            does not wake it: GPIO 0 is a strapping pin, and held at the
+            restart it would start the chip in download mode.
+
+    config HOCUS_SLEEP_IDLE_MIN
+        int "Minutes with no button pressed before sleep (0: never)"
+        depends on HOCUS_SLEEP
+        default 5
+        range 0 240
+
+    config HOCUS_BATTERY
+        bool "Battery level indicator"
+        depends on HOCUS_BOARD_ES3N28P
+        default y
+        help
+            Reads the battery's voltage on PIN_BATT_ADC in main/pins.h. On
+            the battery a red battery with one bar flashes in the top right
+            corner under 10%; plugged in, a white one with three bars
+            flashes over 90%. With HOCUS_SLEEP, going to sleep while plugged in
+            is standby instead: the game stops, the screen shows a white
+            battery with a bar for each third of charge and the percentage,
+            a button brings the game back, and at 100% or unplugged it goes
+            to deep sleep. The board has no charge or USB power pin, so
+            plugged in is a computer on the USB port, or a charger seen as
+            the step it puts on the cell's voltage; a console started on a
+            charger counts as on the battery until it next sees one.
+
+    config HOCUS_BATT_CUTOFF_MV
+        int "Battery cut-off in mV"
+        depends on HOCUS_BATTERY
+        default 3450
+        range 3000 3800
+        help
+            On the battery, below this for five seconds the console saves,
+            shows a red empty battery for two seconds and goes to deep
+            sleep; it will not start below it either. The board's regulator
+            needs about 3.45 V to hold 3.3 V, and under that the screen, the
+            PSRAM or the SD card can hang well before the chip's own
+            brownout reset at about 2.5 V.
+
+    config HOCUS_SLEEP_CHARGE_POLL_S
+        int "Seconds between looks for a charger while asleep (0: never)"
+        depends on HOCUS_BATTERY && HOCUS_SLEEP
+        default 15
+        range 0 3600
+        help
+            Asleep on the battery, the chip wakes this often, reads the cell
+            with the screen dark and goes back to sleep, unless the voltage
+            has jumped the way a charger makes it: then it boots into the
+            charging standby screen. Each look is a boot, a few tenths of a
+            second awake, so a shorter wait finds a charger sooner and costs
+            more of the battery.
+
+    config HOCUS_TEST_CART
+        bool "The console test in slot 01"
+        default n
+        help
+            Puts the console test cartridge (colour bars, the corner marks,
+            the ten buttons, the shell's numbers) in slot 01, ahead of the
+            cartridges. For bringing up a new board or panel.
+
+endmenu
