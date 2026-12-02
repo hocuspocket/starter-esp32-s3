@@ -65,10 +65,43 @@ try {
     assert.doesNotMatch(groups[0][1], /exclude-patterns:/);
     const names = patterns[1].trim().split("\n").map((line) => line.trim().replace(/^- /, "").replace(/^['"]|['"]$/g, ""));
     assert.deepEqual(names.sort(), [...TEST_TOOL_PACKAGES].sort());
+    const build = dependabot.match(/^      build-dependencies:\n((?:        .*\n|\n)*)/m);
+    assert.ok(build, "expected build-dependencies group");
+    assert.match(build[1], /patterns:\n          - "\*"/);
+    const excluded = build[1].match(/exclude-patterns:\n((?:          - .*\n)+)/);
+    assert.ok(excluded, "expected test tools excluded from build group");
+    assert.deepEqual(excluded[1].trim().split("\n").map((line) => line.trim().slice(2)).sort(), [...TEST_TOOL_PACKAGES].sort());
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../package.json"), "utf8"));
+    assert.deepEqual(Object.keys(pkg.devDependencies).sort(), [...TEST_TOOL_PACKAGES].sort(), "only test tools belong in devDependencies");
+    for (const name of TEST_TOOL_PACKAGES) assert.ok(!Object.hasOwn(pkg.dependencies, name), "test tool in dependencies: " + name);
+    assert.ok(Object.hasOwn(pkg.dependencies, "acorn"), "the compiler needs Acorn in dependencies");
     const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows/dependabot-auto-merge.yml"), "utf8");
     const guards = [...workflow.matchAll(/steps\.metadata\.outputs\.dependency-names\s*==\s*'([^']+)'/g)];
     assert.equal(guards.length, 1, "expected one dependency-names merge guard");
     assert.deepEqual(guards[0][1].split(",").map((name) => name.trim()).sort(), [...TEST_TOOL_PACKAGES].sort());
+  });
+  test("shipping jobs omit dev packages and call tools directly", () => {
+    for (const [file, expected] of [["firmware.yml", ["build"]], ["build.yml", ["firmware", "site"]]]) {
+      const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows", file), "utf8");
+      const jobs = [...workflow.matchAll(/^  ([\w-]+):\n([\s\S]*?)(?=^  [\w-]+:\n|$(?![\s\S]))/gm)];
+      const shipping = jobs.filter(([, name, body]) => expected.includes(name) || /tools\/firmware\.js|npm run firmware|tools\/build-site\.js.*--(?:out|firmware-only)/.test(body));
+      assert.deepEqual(shipping.map(([, name]) => name), expected);
+      for (const [, name, body] of shipping) {
+        const installs = [...body.matchAll(/\bnpm\s+(?:ci|install)\b[^\n]*/g)].map((m) => m[0]);
+        assert.deepEqual(installs, ["npm ci --omit=dev --ignore-scripts"], file + ": " + name);
+        assert.doesNotMatch(body, /\bnpm\s+(?:run(?:-script)?|test|start|exec)\b|\bnpx\b/);
+        assert.match(body, /node tools\//);
+      }
+    }
+  });
+  mutation("adding a mirrored root lockfile field leaves the digest unchanged", true, ({ update }) => {
+    update("package-lock.json", (lock) => { lock.packages[""].description = "mirrored package description"; });
+  });
+  mutation("removing a mirrored root lockfile field leaves the digest unchanged", true, ({ update }) => {
+    update("package-lock.json", (lock) => { delete lock.packages[""].license; });
+  });
+  mutation("a non-test lockfile entry alone still changes the digest", false, ({ update }) => {
+    update("package-lock.json", (lock) => { lock.packages["node_modules/acorn"].license = "changed"; });
   });
   mutation("a Playwright-only update leaves the digest and CLI check unchanged", true, ({ update }) => {
     update("package.json", (pkg) => { pkg.devDependencies.playwright = "^99.0.0"; });
@@ -83,9 +116,9 @@ try {
     });
   });
   mutation("an Acorn update changes the digest", false, ({ update }) => {
-    update("package.json", (pkg) => { pkg.devDependencies.acorn = "^99.0.0"; });
+    update("package.json", (pkg) => { pkg.dependencies.acorn = "^99.0.0"; });
     update("package-lock.json", (lock) => {
-      lock.packages[""].devDependencies.acorn = "^99.0.0";
+      lock.packages[""].dependencies.acorn = "^99.0.0";
       lock.packages["node_modules/acorn"].version = "99.0.0";
     });
   });

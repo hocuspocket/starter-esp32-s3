@@ -17,11 +17,18 @@ function write(base, rel, bytes) {
   fs.writeFileSync(file, bytes);
 }
 function putJSON(base, rel, value) { write(base, rel, JSON.stringify(value, null, 2) + "\n"); }
-function run(args, error) {
-  const r = spawnSync(process.execPath, [tool, ...args], { encoding: "utf8" });
+function run(args, error, script = tool) {
+  const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
   assert.ifError(r.error);
   assert.equal(r.status, error ? 1 : 0, r.stdout + r.stderr);
   if (error) assert.match(r.stderr, error);
+}
+function checksum(binary) {
+  let end = 0;
+  while (binary.readUInt16LE(end) === 0x50aa) end += 32;
+  binary.fill(0xff, end, end + 16);
+  binary.writeUInt16LE(0xebeb, end);
+  createHash("md5").update(binary.subarray(0, end)).digest().copy(binary, end + 16);
 }
 function fixture(dir) {
   write(dir, boot, Buffer.alloc(256, 0xe9));
@@ -36,6 +43,7 @@ function fixture(dir) {
     binary.writeUInt32LE(offset, i + 4); binary.writeUInt32LE(bytes, i + 8);
     binary.write(name, i + 12);
   });
+  checksum(binary);
   write(dir, table, binary);
   write(dir, "partitions.csv", "nvs,data,nvs,0x9000,0x6000\nphy_init,data,phy,0xf000,0x1000\nfactory,app,factory,0x10000,8M\n");
   putJSON(dir, "flasher_args.json", {
@@ -70,19 +78,64 @@ try {
     run(["--firmware-only", "--firmware", source, "--out", good]);
     run(["--verify-firmware", good]);
   });
+  test("numeric CSV types and subtypes match the same binary", () => {
+    const build = path.join(tmp, "numeric/build-es3n28p"), pkg = path.join(tmp, "numeric/package");
+    fs.cpSync(source, build, { recursive: true });
+    write(build, "partitions.csv", "nvs,0x01,0x02,0x9000,0x6000\nphy_init,1,1,0xf000,0x1000\nfactory,0,0,0x10000,8M\n");
+    run(["--firmware-only", "--firmware", build, "--out", pkg]);
+    run(["--verify-firmware", pkg]);
+  });
+  test("project defaults set the table offset, with the board taking precedence", () => {
+    const project = path.join(tmp, "configured"), build = path.join(project, "build-es3n28p");
+    for (const rel of ["tools/build-site.js", "package.json", "LICENSE", "NOTICE", "LICENSES",
+      "firmware/sdkconfig.defaults", "firmware/sdkconfig.defaults.es3n28p"]) {
+      fs.cpSync(path.join(__dirname, "..", rel), path.join(project, rel), { recursive: true });
+    }
+    fs.cpSync(source, build, { recursive: true });
+    const script = path.join(project, "tools/build-site.js");
+    fs.appendFileSync(path.join(project, "firmware/sdkconfig.defaults"), "\nCONFIG_PARTITION_TABLE_OFFSET=0x7000\n");
+    run(["--firmware-only", "--firmware", build, "--out", path.join(project, "refused")], /table offset differs from project configuration/, script);
+    const args = readJSON(path.join(build, "flasher_args.json"));
+    move(args, "partition-table", "0x7000", true);
+    putJSON(build, "flasher_args.json", args);
+    const pkg = path.join(project, "accepted");
+    run(["--firmware-only", "--firmware", build, "--out", pkg], null, script);
+    run(["--verify-firmware", pkg], null, script);
+    fs.appendFileSync(path.join(project, "firmware/sdkconfig.defaults.es3n28p"), "\nCONFIG_PARTITION_TABLE_OFFSET=0x8000\n");
+    run(["--verify-firmware", pkg], /table offset differs from project configuration/, script);
+    move(args, "partition-table", "0x8000", true);
+    putJSON(build, "flasher_args.json", args);
+    run(["--firmware-only", "--firmware", build, "--out", path.join(project, "board-override")], null, script);
+  });
   const mutations = [
     ["wrong bootloader offset", (a) => move(a, "bootloader", "0x1000"), /flash offset differs from bootloader/],
     ["wrong table offset", (a) => move(a, "partition-table", "0x8001"), /flash offset differs from partition-table/],
     ["wrong app build offset", (a) => { a.app.offset = "0x20000"; }, /flash offset differs from app/],
     ["bootloader moved in both records", (a) => move(a, "bootloader", "0x1000", true), /bootloader must start at 0x0/],
     ["misaligned table in both records", (a) => move(a, "partition-table", "0x8001", true), /table offset must be aligned/],
+    ["aligned table moved in both records", (a) => move(a, "partition-table", "0x7000", true), /table offset differs from project configuration/],
     ["swapped flash parts", (a) => { [a.flash_files["0x0"], a.flash_files["0x10000"]] = [a.flash_files["0x10000"], a.flash_files["0x0"]]; }, /flash offset differs from bootloader/],
     ["swapped named parts", (a) => { [a.bootloader, a.app] = [a.app, a.bootloader]; }, /bootloader must start at 0x0/],
     ["wrong partition type", (a, dir) => {
       const binary = fs.readFileSync(path.join(dir, table));
       binary[2 * 32 + 2] = 1;
+      checksum(binary);
       write(dir, table, binary);
-    }, /built partition table differs.*factory/]
+    }, /built partition table differs.*factory/],
+    ["CSV subtype differs from binary", (a, dir) => {
+      const csv = fs.readFileSync(path.join(dir, "partitions.csv"), "utf8");
+      write(dir, "partitions.csv", csv.replace("nvs,data,nvs,", "nvs,data,phy,"));
+    }, /built partition table differs.*nvs/],
+    ["wrong partition table checksum", (a, dir) => {
+      const binary = fs.readFileSync(path.join(dir, table));
+      binary[3 * 32 + 16] ^= 1;
+      write(dir, table, binary);
+    }, /partition table MD5 checksum/],
+    ["missing partition table checksum", (a, dir) => {
+      const binary = fs.readFileSync(path.join(dir, table));
+      binary.fill(0xff, 3 * 32, 4 * 32);
+      write(dir, table, binary);
+    }, /partition table MD5 checksum/]
   ];
   for (const [name, mutate, error] of mutations) test(name + " refused by build and verification", () => {
     const build = path.join(tmp, String(count), "build-es3n28p"), pkg = path.join(tmp, String(count), "package");

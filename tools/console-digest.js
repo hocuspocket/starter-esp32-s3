@@ -60,8 +60,8 @@ function normaliseLock(lock) {
   const kept = reachable(roots.filter((name) => !TEST_TOOL_PACKAGES.includes(name)));
   // A shared dependency still affects the build. Unreachable entries also stay in.
   for (const location of test) if (location !== "" && !kept.has(location)) delete packages[location];
-  delete packages[""].version;
-  withoutTestTools(packages[""]);
+  // npm mirrors package.json here; its fields are already hashed there.
+  delete packages[""];
 }
 
 function files(root) {
