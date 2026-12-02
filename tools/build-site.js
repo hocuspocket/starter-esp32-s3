@@ -36,6 +36,34 @@ function size(s) {
   if (!match) fail("invalid partition size: " + s);
   return Number(match[1]) * ({ "": 1, K: 1024, M: 1048576 }[match[2].toUpperCase()]);
 }
+function tableOffset(dir) {
+  const board = path.basename(dir).replace(/^build-/, "");
+  if (!BOARDS.includes(board)) fail("unknown board: " + board);
+  // ESP-IDF 6.0.2 defaults to 0x8000. Follow build.sh's defaults order.
+  // https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/partition-tables.html
+  let offset = 0x8000;
+  for (const name of ["sdkconfig.defaults", "sdkconfig.defaults." + board]) {
+    const config = fs.readFileSync(path.join(ROOT, "firmware", name), "utf8");
+    for (const match of config.matchAll(/^CONFIG_PARTITION_TABLE_OFFSET=(.+)$/gm)) offset = size(match[1]);
+  }
+  if (offset % 0x1000 !== 0) fail("configured partition table offset must be aligned to 0x1000");
+  return offset;
+}
+function partitionKind(value, names) {
+  const number = Object.hasOwn(names, value) ? names[value] : size(value);
+  if (number > 255) fail("partition type or subtype exceeds one byte");
+  return number;
+}
+const TYPES = { app: 0, data: 1, bootloader: 2, partition_table: 3 };
+// Names and values from ESP-IDF v6.0.2 components/partition_table/gen_esp32part.py.
+const SUBTYPES = {
+  0: { factory: 0, test: 0x20, ...Object.fromEntries(Array.from({ length: 16 }, (_, i) => ["ota_" + i, 0x10 + i])),
+    tee_0: 0x30, tee_1: 0x31 },
+  1: { ota: 0, phy: 1, nvs: 2, coredump: 3, nvs_keys: 4, efuse: 5, undefined: 6,
+    esphttpd: 0x80, fat: 0x81, spiffs: 0x82, littlefs: 0x83, tee_ota: 0x90 },
+  2: { primary: 0, ota: 1, recovery: 2 },
+  3: { primary: 0, ota: 1 }
+};
 function inspect(dir, csv) {
   const args = json(path.join(dir, "flasher_args.json"));
   if (args.extra_esptool_args?.chip !== "esp32s3") fail("firmware is not for ESP32-S3");
@@ -47,7 +75,8 @@ function inspect(dir, csv) {
   if (parts.length < 3) fail("flasher_args.json must include bootloader, partition table and app");
   const partitions = csv.split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith("#")).map((l) => {
     const [name, type, subtype, offset, length] = l.split(",").map((x) => x.trim());
-    return { name, type, subtype, offset: size(offset), bytes: size(length) };
+    const kind = partitionKind(type, TYPES);
+    return { name, type: kind, subtype: partitionKind(subtype, SUBTYPES[kind] || {}), offset: size(offset), bytes: size(length) };
   });
   function namedPart(name) {
     const entry = args[name], matches = parts.filter((p) => p.path === entry?.file);
@@ -63,13 +92,26 @@ function inspect(dir, csv) {
   // The table defaults to 0x8000; any configured offset must be a multiple of 0x1000.
   // https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-reference/kconfig-reference.html#config-partition-table-offset
   if (table.offset % 0x1000 !== 0) fail("partition table offset must be aligned to 0x1000");
+  if (table.offset !== tableOffset(dir)) fail("partition table offset differs from project configuration");
   const binary = fs.readFileSync(safe(dir, table.path));
+  // ESP-IDF 6.0.2 appends MD5 after the partition records, checked 2026-12-01.
+  // https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/partition-tables.html
+  // Byte format: EB EB, fourteen FF bytes, then MD5 of the preceding records.
+  // https://github.com/espressif/esp-idf/blob/v6.0.2/components/partition_table/gen_esp32part.py
+  let end = 0;
+  while (end + 32 <= binary.length && binary.readUInt16LE(end) === 0x50aa) end += 32;
+  const marker = Buffer.from("ebeb" + "ff".repeat(14), "hex");
+  if (end + 32 > binary.length || !binary.subarray(end, end + 16).equals(marker) ||
+      !binary.subarray(end + 16, end + 32).equals(crypto.createHash("md5").update(binary.subarray(0, end)).digest())) {
+    fail("partition table MD5 checksum is missing or wrong");
+  }
+  if (binary.length % 32 || binary.subarray(end + 32).some((byte) => byte !== 0xff)) fail("invalid partition table padding");
+  if (end / 32 !== partitions.length) fail("built partition table differs from partitions.csv: entry count");
   for (const p of partitions) {
-    const type = { app: 0, data: 1, bootloader: 2, partition_table: 3 }[p.type] ?? size(p.type);
     let match = false;
-    for (let i = 0; i + 32 <= binary.length && binary.readUInt16LE(i) === 0x50aa; i += 32) {
+    for (let i = 0; i < end; i += 32) {
       const name = binary.subarray(i + 12, i + 28).toString().replace(/\0.*$/, "");
-      if (name === p.name && binary[i + 2] === type && binary.readUInt32LE(i + 4) === p.offset && binary.readUInt32LE(i + 8) === p.bytes) match = true;
+      if (name === p.name && binary[i + 2] === p.type && binary[i + 3] === p.subtype && binary.readUInt32LE(i + 4) === p.offset && binary.readUInt32LE(i + 8) === p.bytes) match = true;
     }
     if (!match) fail("built partition table differs from partitions.csv: " + p.name);
   }
@@ -85,7 +127,7 @@ function inspect(dir, csv) {
     else fail("no partition for " + p.path);
     if (p.offset + p.bytes > Math.min(end, flashBytes, parts[i + 1]?.offset ?? flashBytes)) fail("firmware exceeds its partition: " + p.path);
   }
-  if (!partitions.some((p) => p.type === "app" && p.offset === app.offset)) fail("app has no application partition");
+  if (!partitions.some((p) => p.type === 0 && p.offset === app.offset)) fail("app has no application partition");
   return parts.map(({ path: rel, offset }) => ({ path: rel, offset }));
 }
 function verify(dir) {

@@ -58,12 +58,12 @@ jobs:
         with:
           node-version-file: .devcontainer/.nvmrc
           package-manager-cache: false
-      - run: npm ci --ignore-scripts
+      - run: npm ci --omit=dev --ignore-scripts
       - name: Build and record every output hash
         env:
           BOARD: ${{ matrix.board }}
         run: |
-          npm run firmware -- --board "$BOARD"
+          node tools/firmware.js --board "$BOARD"
           node tools/build-site.js --firmware-only --firmware "firmware/build-$BOARD" --out package
           mkdir delivery
           tar -czf "delivery/$BOARD.tar.gz" -C package .

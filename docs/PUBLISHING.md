@@ -71,13 +71,22 @@ Never force-add generated output. The publisher uploads an artifact instead.
 `--firmware` reads existing builds; it does not compile them. The directory
 must be named `build-es3n28p`, `build-devkitc`, `es3n28p` or `devkitc`.
 Offsets come from that build's `flasher_args.json`. The builder checks each
-part against the built binary partition table and `partitions.csv`.
+part against the built binary partition table and `partitions.csv`, including
+each partition's type and subtype. It verifies the table's MD5 entry. The
+table offset must match `CONFIG_PARTITION_TABLE_OFFSET` in the project's
+`firmware/sdkconfig.defaults`, then the board's defaults, in build order.
+When neither sets it, the expected offset is ESP-IDF's default, `0x8000`.
 `SHA256SUMS` lists the output files. The log prints their hashes, including
 the hash file's own hash. `--verify-firmware <output>` checks a package again.
 
 The site contains the player, runtime, game scripts, game audio when present,
 local fonts when present, distribution notices and hashes. It leaves out the
 compiler, development dependencies, recordings and host tests.
+
+Firmware and site build jobs install with `npm ci --omit=dev --ignore-scripts`
+and call `node tools/...` directly. Acorn is a build dependency. Playwright
+stays in `devDependencies` and runs only in separate test jobs with the full
+install. Those jobs must pass before release or deployment.
 
 ## Maintainer releases
 
@@ -102,6 +111,9 @@ release. Keep the draft unpublished until its assets have passed.
 
 ## Sources checked on 2026-12-01
 
+- [npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/): omitted dependencies are "not physically installed on disk"; mismatched dependency requirements cause "an error, instead of updating the package lock". This lets the digest omit the mirrored root lockfile entry while retaining `package.json`.
+- [npm install](https://docs.npmjs.com/cli/v10/commands/npm-install/): `--package-lock-only` will "only update the `package-lock.json`". The lockfile was normalised with scripts off using the Node version in `.devcontainer/.nvmrc`.
+- [ESP-IDF 6.0.2 partition tables](https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/partition-tables.html): "An MD5 checksum" is "appended after the table data". The default table offset is `0x8000`. The [versioned generator](https://github.com/espressif/esp-idf/blob/v6.0.2/components/partition_table/gen_esp32part.py) defines the checksum record: `EB EB`, fourteen `FF` bytes, then MD5 of the preceding partition records. It also defines the type and subtype names used by the checker.
 - [ESP32-S3 bootloader](https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/bootloader.html): "located at the address 0x0". The [partition table offset](https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-reference/kconfig-reference.html#config-partition-table-offset) "must be a multiple of 0x1000".
 - [Node version file](https://github.com/actions/setup-node/blob/v7.1.0/docs/advanced-usage.md#node-version-file): "accepts a path to a file containing the version of Node.js". All builds use `.devcontainer/.nvmrc`.
 - [Job conditions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions): "prevent a job from running unless a condition is met".
