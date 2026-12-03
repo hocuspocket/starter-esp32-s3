@@ -8,6 +8,7 @@
                                             behind its game.js is a warning, as the games are web first
      npm run jsc -- --check-all --strict    the same, failing on C that is behind
      npm run jsc -- scarf-trick --strict-settings   with strict settings (tools/carts.js)
+     npm run jsc -- scarf-trick --data FILE         from game data (tools/jsc/data.js): runs nothing of the game's
 
    A cartridge's settings follow from its id (tools/carts.js); "build" in its
    games/<id>/cart.json overrides them. What the compiler accepts, and what it
@@ -17,6 +18,7 @@ const fs = require("fs");
 const path = require("path");
 const { Compiler, CompileError } = require("./compile.js");
 const assets = require("./assets.js");
+const data = require("./data.js");
 const carts = require("../carts.js");
 
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -27,9 +29,20 @@ function compile(id, opts) {
   if (id.endsWith(".json") && !opts.strictSettings) cfg = JSON.parse(fs.readFileSync(path.resolve(id), "utf8"));
   else { try { cfg = carts.config(id, { strict: !!opts.strictSettings }); } catch (e) { throw new CompileError(e.message); } }
   id = cfg.id;
-  const model = assets.load(ROOT, cfg);
   const src = fs.readFileSync(path.join(ROOT, cfg.source), "utf8");
-  const comp = new Compiler(cfg, src, model);
+  let model, comp;
+  if (opts.data !== undefined) {
+    /* game data stands in for everything jsc would run: the asset scripts and the snapshot */
+    let given;
+    try { given = data.read(opts.data, cfg); } catch (e) { throw new CompileError(e.message); }
+    model = assets.fromValues(cfg, given.assets);
+    comp = new Compiler(Object.assign({}, cfg, { noSnapshot: true }), src, model, { snapshot: (keys) => {
+      try { return given.snapshot(keys); } catch (e) { throw new CompileError(e.message); }
+    } });
+  } else {
+    model = assets.load(ROOT, cfg);
+    comp = new Compiler(cfg, src, model);
+  }
   const out = comp.run();
   const files = {};
   files[cfg.game] = out.c;
@@ -58,7 +71,9 @@ if (require.main === module) {
   const opts = { check: argv.indexOf("--check") >= 0 || argv.indexOf("--check-all") >= 0, strict: argv.indexOf("--strict") >= 0, strictSettings: argv.indexOf("--strict-settings") >= 0 };
   const oi = argv.indexOf("--out");
   if (oi >= 0) opts.out = argv[oi + 1];
-  let ids = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out");
+  const di = argv.indexOf("--data");
+  if (di >= 0) opts.data = fs.readFileSync(argv[di + 1], "utf8");
+  let ids = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out" && argv[i - 1] !== "--data");
   if (argv.indexOf("--check-all") >= 0 || argv.indexOf("--all") >= 0) ids = carts.list();
   if (!ids.length) { console.error("usage: npm run jsc -- <cartridge id> [--out DIR] [--check] | --all | --check-all"); process.exit(2); }
   let bad = 0;

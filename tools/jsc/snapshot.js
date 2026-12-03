@@ -43,8 +43,9 @@ function isPlain(v, depth) {
   return false;
 }
 
-/* comp is a Compiler after skeleton() and declareStatics() */
-function snapshot(comp, root) {
+/* The constants a snapshot would take, found from the parsed program alone: nothing
+   runs. comp is a Compiler after skeleton() and declareStatics(). */
+function wanted(comp) {
   const decls = new Map();     // name -> { D, level }
   const fnByName = new Map();
   const consider = (scope) => {
@@ -94,6 +95,17 @@ function snapshot(comp, root) {
     if (tainted(b.init, new Set())) continue;
     want[b.level].push(b.name);
   }
+  return want;
+}
+/* The same, as the keys a snapshot's values carry: name@module, name@create. */
+function wantedKeys(comp) {
+  const want = wanted(comp);
+  return new Set(want.module.map((n) => n + "@module").concat(want.create.map((n) => n + "@create")));
+}
+
+/* Run the game and take the values: comp is a Compiler after skeleton() and declareStatics(). */
+function snapshot(comp) {
+  const want = wanted(comp);
   if (!want.module.length && !want.create.length) return new Map();
 
   /* the probe: a global the vm can see, called from inside the closures */
@@ -122,8 +134,7 @@ function snapshot(comp, root) {
       values.set(name + "@" + level, v);
     }
   }
-  void root;
   return values;
 }
 
-module.exports = { snapshot };
+module.exports = { snapshot, wanted, wantedKeys, isPlain };

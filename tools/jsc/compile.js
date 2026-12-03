@@ -10,7 +10,7 @@
 "use strict";
 const acorn = require("acorn");
 const API = require("./api.js");
-const { snapshot } = require("./snapshot.js");
+const { snapshot, wantedKeys } = require("./snapshot.js");
 const { T, StructDef, unify, same, show, cdecl, ELEM_C, ELEM_OF_CTOR, TypeError_, fname } = require("./types.js");
 
 const RESERVED = new Set(("auto break case char const continue default do double else enum extern float for goto if inline int long " +
@@ -44,7 +44,11 @@ function cnum(v) {
 function isInt32(v) { return Number.isInteger(v) && v >= -2147483648 && v <= 2147483647; }
 
 class Compiler {
-  constructor(cfg, src, model) {
+  /* opts.snapshot, if given, supplies the snapshot instead of running the game: it is
+     called with the keys the program would take (snapshot.js wantedKeys) and returns
+     the values as a Map (game data, tools/jsc/data.js). */
+  constructor(cfg, src, model, opts) {
+    this.given = opts && opts.snapshot;
     this.cfg = cfg;
     this.src = src;
     this.model = model;
@@ -236,7 +240,7 @@ class Compiler {
   run() {
     this.skeleton();
     this.declareStatics();
-    this.snap = this.cfg.noSnapshot ? new Map() : snapshot(this);
+    this.snap = this.given ? this.given(wantedKeys(this)) : this.cfg.noSnapshot ? new Map() : snapshot(this);
     for (let pass = 0; pass < 16; pass++) {
       this.changed = false;
       this.mode = "type";

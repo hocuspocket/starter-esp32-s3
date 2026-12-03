@@ -8,6 +8,8 @@ npm run jsc -- scarf-trick --out D  write somewhere else
 npm run jsc -- --all                write every cartridge listed in hocus.json
 npm run jsc -- --check-all          compile every listed cartridge and write nothing; C behind its game.js is a
                                     warning, and --strict makes it a failure (npm test uses --strict)
+node tools/jsc/data.js scarf-trick  the game's data: its asset globals and snapshot values, as JSON
+npm run jsc -- scarf-trick --data F compile from that data, running nothing of the game's
 node tools/jsc/test/run.js          the compiler's own tests (npm test)
 ```
 
@@ -20,6 +22,8 @@ After changing a cartridge: run `npm run jsc -- <id>`, then its replay (`node to
 | `cli.js` | asks `tools/carts.js` for the cartridge's settings, runs the asset walker and the compiler, writes or checks the files |
 | `assets.js` | loads the asset scripts in a vm, as the emulator does, and writes them as C structs and `const` data |
 | `compile.js` | the game: skeleton, scopes and lifting, the type fixpoint, C emission |
+| `snapshot.js` | runs the game's set-up at compile time and keeps its constants; `wantedKeys` finds which, from the parsed program alone |
+| `data.js` | the game data: what the asset scripts and the snapshot produced, written as JSON and read back as hostile input |
 | `types.js` | the type lattice both of them use |
 | `api.js` | the console API binding table: each shim call and its C |
 | `host/replay_main.c` | the generic replay harness, built per cartridge with `-DCART=... -DCART_H=... -DSTATS=...` |
@@ -57,6 +61,8 @@ A `capacity` below the number of elements the array starts with is refused.
 | `screenSurface` | true or false |
 
 `tools/strict-check.js` holds this to account in `npm test`, and builds and replays both sample games in strict mode.
+
+**Game data.** jsc runs two things of the author's in node's `vm`: the asset scripts, and the game itself for the snapshot. `vm` is not a security boundary, so the verified build runs them in one job and compiles in another. `node tools/jsc/data.js <id>` writes what they produced: `{ "format": 1, "id", "assets", "snapshot" }`, where a value is a whole number, a string, a boolean, null, an array or plain object of those, or a typed array as `{ "$typed": "Uint8Array", "base64": "..." }`. `--data FILE` compiles from it. The file is read as hostile: known types only, depth and size limits, names in the forms jsc gives them, and only the snapshot names this game's compiler would take, which `wantedKeys` in `snapshot.js` finds from the parsed program without running it. `tools/data-check.js` proves the C from data is the C from running the game, refuses fourteen kinds of bad data, and compiles both games with `vm` switched off.
 
 ## How JavaScript becomes C
 
