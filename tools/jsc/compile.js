@@ -10,7 +10,8 @@
 "use strict";
 const acorn = require("acorn");
 const API = require("./api.js");
-const { snapshot } = require("./snapshot.js");
+const { snapshot, wantedKeys } = require("./snapshot.js");
+const { cstr } = require("./cstr.js");
 const { T, StructDef, unify, same, show, cdecl, ELEM_C, ELEM_OF_CTOR, TypeError_, fname } = require("./types.js");
 
 const RESERVED = new Set(("auto break case char const continue default do double else enum extern float for goto if inline int long " +
@@ -33,9 +34,6 @@ function walk(node, fn, parent) {
   }
 }
 
-function cstr(s) {
-  return "\"" + String(s).replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n") + "\"";
-}
 function cnum(v) {
   if (typeof v === "boolean") return v ? "1" : "0";
   if (v >= -2147483648 && v <= 2147483647) return v < 0 ? "(" + v + ")" : String(v);
@@ -44,7 +42,11 @@ function cnum(v) {
 function isInt32(v) { return Number.isInteger(v) && v >= -2147483648 && v <= 2147483647; }
 
 class Compiler {
-  constructor(cfg, src, model) {
+  /* opts.snapshot, if given, supplies the snapshot instead of running the game: it is
+     called with the keys the program would take (snapshot.js wantedKeys) and returns
+     the values as a Map (game data, tools/jsc/data.js). */
+  constructor(cfg, src, model, opts) {
+    this.given = opts && opts.snapshot;
     this.cfg = cfg;
     this.src = src;
     this.model = model;
@@ -236,7 +238,7 @@ class Compiler {
   run() {
     this.skeleton();
     this.declareStatics();
-    this.snap = this.cfg.noSnapshot ? new Map() : snapshot(this);
+    this.snap = this.given ? this.given(wantedKeys(this)) : this.cfg.noSnapshot ? new Map() : snapshot(this);
     for (let pass = 0; pass < 16; pass++) {
       this.changed = false;
       this.mode = "type";
@@ -764,7 +766,11 @@ class Compiler {
   }
   /* how many elements a growable array can hold: its literal plus every push, in loops of a fixed count */
   capacityOf(D, initial, ctx) {
-    if (this.cfg.capacity && this.cfg.capacity[D.name] !== undefined) return this.cfg.capacity[D.name];
+    if (this.cfg.capacity && Object.hasOwn(this.cfg.capacity, D.name)) {
+      const set = this.cfg.capacity[D.name];
+      if (set < initial) throw new CompileError("build.capacity." + D.name + " in games/" + this.cfg.id + "/cart.json is " + set + ", and the array starts with " + initial + " elements");
+      return set;
+    }
     let cap = initial;
     let unknown = null;
     walk(this.moduleFn, (n) => {

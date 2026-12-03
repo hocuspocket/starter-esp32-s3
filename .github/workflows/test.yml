@@ -3,10 +3,10 @@ name: Test
 on:
   pull_request:
   push:
-    branches: [main]
+    branches:
+      - main
 
-permissions:
-  contents: read # Check out the repository for tests.
+permissions: {}
 
 concurrency:
   group: test-${{ github.event.pull_request.number || github.ref }}
@@ -17,6 +17,8 @@ jobs:
     name: Test repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read # Check out the repository for tests.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,8 +26,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .devcontainer/.nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
+          package-manager-cache: false
       - run: npm ci --ignore-scripts
       # Browser downloads are as cheap as restoring their cache. System packages still need installing.
       - run: npx --no-install playwright install --with-deps chromium

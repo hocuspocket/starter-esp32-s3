@@ -19,6 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const { cstr } = require("./cstr.js");
 const { T, StructDef, unify, ELEM_C, ELEM_OF_CTOR, fname } = require("./types.js");
 
 function isTA(v) { return ArrayBuffer.isView(v) && !(v instanceof DataView); }
@@ -159,7 +160,7 @@ class AssetModel {
       for (let i = 0; i < a.length; i += per) out.push("    " + Array.prototype.slice.call(a, i, i + per).map((x) => (typeof x === "boolean" ? (x ? 1 : 0) : x)).join(",") + ",");
       return out.join("\n");
     }
-    function str(s) { return JSON.stringify(s); }
+    const str = cstr;
     /* the C initializer of value v at type t */
     function init(v, t) {
       if (v === null || v === undefined) return t.k === "int" ? "0" : "0";
@@ -211,18 +212,25 @@ class AssetModel {
   }
 }
 
-/* load the scripts in order in one context and pick the globals */
-function load(root, cfg) {
+/* run the scripts in order in one context and pick the globals' values */
+function values(root, cfg) {
   const ctx = {};
   vm.createContext(ctx);
   cfg.assets.forEach((rel) => vm.runInContext(fs.readFileSync(path.join(root, rel), "utf8"), ctx, { filename: rel }));
-  const model = new AssetModel(cfg.prefix);
+  const out = {};
   Object.keys(cfg.assetGlobals).forEach((g) => {
     const v = vm.runInContext("typeof " + g + " === 'undefined' ? undefined : " + g, ctx);
     if (v === undefined) throw new Error("jsc: the asset scripts define no " + g);
-    model.addGlobal(g, v, cfg.assetGlobals[g]);
+    out[g] = v;
   });
+  return out;
+}
+/* the asset model from values already in hand (game data, tools/jsc/data.js): nothing runs */
+function fromValues(cfg, vals) {
+  const model = new AssetModel(cfg.prefix);
+  Object.keys(cfg.assetGlobals).forEach((g) => model.addGlobal(g, vals[g], cfg.assetGlobals[g]));
   return model;
 }
+function load(root, cfg) { return fromValues(cfg, values(root, cfg)); }
 
-module.exports = { load, AssetModel, isTA };
+module.exports = { load, values, fromValues, AssetModel, isTA };

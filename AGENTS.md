@@ -33,12 +33,15 @@ npx playwright install chromium      once, for the browser test
 npm run carts                        after changing hocus.json
 npm run jsc -- <id>                  compile a game to C. After every change to it
 node tools/shot.js <id>              pictures of the game, in shots/. Look at them
+node tools/clip.js <id>              a video, a GIF and posters for a post, in clips/
 node tools/tape.js <id> "<script>"   record button presses from a script
 node tools/tape.js <id> --bot        or from the game's own player, games/<id>/bot.js
 node tools/replay.js <id> --write    bless the recording, and hold the C to the JavaScript
 npm test                             everything. The one command that proves the repository
 npm start                            play in a browser at http://localhost:8080
 ```
+
+The same commands, as tools over MCP, for an agent that would rather not use a shell: `node tools/mcp.js` serves `compile`, `replay`, `shot` (it returns the pictures), `tape` and `check` over stdio. It finds the repository from its own path, so it can be started from anywhere. In Claude Code, from this folder: `claude mcp add hocus -- node tools/mcp.js`. In Codex: `codex mcp add hocus -- node /path/to/this/repository/tools/mcp.js`.
 
 ## How to work here
 

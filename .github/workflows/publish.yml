@@ -1,7 +1,8 @@
 name: Publish
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -14,4 +15,4 @@ jobs:
       pages: write # Deploy the built site to Pages.
       id-token: write # Pages asks for this run's identity before it deploys.
     # release-please's first release sets the real tag. Replace v0 before use.
-    uses: hocuspocket/starter-esp32-s3/.github/workflows/build.yml@v0 # zizmor: ignore[unpinned-uses] -- Required bootstrap tag; replace after the first release.
+    uses: hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@v0 # zizmor: ignore[unpinned-uses] -- Required bootstrap tag; replace after the first release.

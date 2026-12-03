@@ -8,6 +8,8 @@ npm run jsc -- scarf-trick --out D  write somewhere else
 npm run jsc -- --all                write every cartridge listed in hocus.json
 npm run jsc -- --check-all          compile every listed cartridge and write nothing; C behind its game.js is a
                                     warning, and --strict makes it a failure (npm test uses --strict)
+node tools/jsc/data.js scarf-trick  the game's data: its asset globals and snapshot values, as JSON
+npm run jsc -- scarf-trick --data F compile from that data, running nothing of the game's
 node tools/jsc/test/run.js          the compiler's own tests (npm test)
 ```
 
@@ -20,6 +22,8 @@ After changing a cartridge: run `npm run jsc -- <id>`, then its replay (`node to
 | `cli.js` | asks `tools/carts.js` for the cartridge's settings, runs the asset walker and the compiler, writes or checks the files |
 | `assets.js` | loads the asset scripts in a vm, as the emulator does, and writes them as C structs and `const` data |
 | `compile.js` | the game: skeleton, scopes and lifting, the type fixpoint, C emission |
+| `snapshot.js` | runs the game's set-up at compile time and keeps its constants; `wantedKeys` finds which, from the parsed program alone |
+| `data.js` | the game data: what the asset scripts and the snapshot produced, written as JSON and read back as hostile input |
 | `types.js` | the type lattice both of them use |
 | `api.js` | the console API binding table: each shim call and its C |
 | `host/replay_main.c` | the generic replay harness, built per cartridge with `-DCART=... -DCART_H=... -DSTATS=...` |
@@ -44,13 +48,29 @@ Every setting follows from the cartridge's id; `tools/carts.js` works them out. 
 | `verify` | the command that holds this cartridge's C to its golden replay, run by `npm run firmware` |
 | `bigArray` | typed arrays of this many bytes or more go to big memory (PSRAM); 4096 by default |
 
+A `capacity` below the number of elements the array starts with is refused.
+
+**Strict settings** are for building a game whose author is not trusted, as the catalogue's verified build does (`npm run jsc -- <id> --strict-settings`, `npm run carts -- --check --strict`). Every name and path comes from the id. The prefix is the whole id with two underscores (`scarf_trick__`), so no two games can share one. From `build` only these keys are taken, and anything else is refused by name:
+
+| key | allowed |
+|---|---|
+| `capacity` | array names to whole numbers from 1 to 65536 |
+| `defaultCapacity` | 1 to 4096 |
+| `bigArray` | 64 to 1048576 |
+| `objectRing` | 1 to 1024 |
+| `screenSurface` | true or false |
+
+`tools/strict-check.js` holds this to account in `npm test`, and builds and replays both sample games in strict mode.
+
+**Game data.** jsc runs two things of the author's in node's `vm`: the asset scripts, and the game itself for the snapshot. `vm` is not a security boundary, so the verified build runs them in one job and compiles in another. `node tools/jsc/data.js <id>` writes what they produced: `{ "format": 1, "id", "assets", "snapshot" }`, where a value is a whole number, a string, a boolean, null, an array or plain object of those, or a typed array as `{ "$typed": "Uint8Array", "base64": "..." }`. `--data FILE` compiles from it. The file is read as hostile: known types only, depth and size limits, names in the forms jsc gives them, and only the snapshot names this game's compiler would take, which `wantedKeys` in `snapshot.js` finds from the parsed program without running it. `tools/data-check.js` proves the C from data is the C from running the game, refuses fourteen kinds of bad data, and compiles both games with `vm` switched off.
+
 ## How JavaScript becomes C
 
 - **One instance.** Module consts and `create`'s locals become file-scope statics, `create`'s body becomes `init()` (rerun at every launch), and module code runs once in `jsc_module_init()`. A function nested in another is lifted beside it, and the locals it captures become statics named `<owner>__<name>`.
 - **Types.** Every binding, struct field, parameter and return gets one type, found by a fixpoint over the whole program. A value seen as two types stops the compile and names both. Numbers and booleans are `int32_t`. Object literals become structs, one per shape, and any object with `w, h, ax, ay, data` is the one sprite struct, laid out like `con_sprite_t`. Typed arrays keep their element type. A plain array of numbers is an `int32_t` array. An array that grows by `push` becomes a C array of fixed capacity plus a `_len`.
 - **Numbers.** A product is computed in `int64_t`, which holds it exactly. The result is narrowed where JavaScript would truncate: at `| & ^ << >> >>>`, typed-array stores and int32 storage. A store JavaScript would have kept as a double goes through `JSC_N(v, line)`, and a build with `-DJSC_CHECK` stops at that `game.js` line if the value does not fit. Shifts mask their count with 31, and generated code builds with `-fwrapv`.
 - **Order.** C leaves argument order open. When two parts of one expression have effects (`rng.range`, `input.take`, a call that writes state), all but the last go into temporaries in the JavaScript's order. Inside a branch of `?:`, `&&` or `||` that is an error, because hoisting would run code JavaScript skips.
-- **Strings** are literals, assets, `con.arg`, and `+` chains. A chain becomes one `jsc_fmt` call into a ring of sixteen buffers. That string is good for the statement it is in, so keeping it in a static or a field is refused. `===` on strings is `jsc_streq`, and a string is truthy when non-empty.
+- **Strings** are literals, assets, `con.arg`, and `+` chains. A chain becomes one `jsc_fmt` call into a ring of sixteen buffers. That string is good for the statement it is in, so keeping it in a static or a field is refused. `===` on strings is `jsc_streq`, and a string is truthy when non-empty. Every literal is written by `cstr.js`: printable ASCII as itself, and the quote, the backslash, `?` and every other byte as a three-digit octal escape, so no string can end its literal or form a trigraph. Cartridge C builds with `-Werror=trigraphs` on the console and in the replays; `test/strings.js` holds fifteen awkward strings to their bytes through both writers.
 - **Set-up runs at compile time.** `snapshot.js` boots the cartridge in node with the real shim and takes the value of every constant that is plain data, is never written afterwards, and does not depend on the console (input, generator, save, dev arguments). Each becomes constant C data. So set-up code may use any JavaScript (helper functions, `concat`, inline functions, `new Array(n).fill(...)`); only per-tick code has to be in the subset.
 - **Objects and arrays keep JavaScript's identity.** An array filled with existing objects holds references; one filled with new objects owns them, and a local that pushed a new object follows it into the array. A new object a function returns comes from a ring of instances for that `return` (`objectRing`), so results kept in fields stay distinct. Typed arrays and arrays made inside a function have one buffer per place in the code. A string kept in a static or a field is copied into its own buffer, as a JavaScript string is a value.
 - **Constants fold.** Asset numbers, module consts and arithmetic on them become literals, so in Scarf Trick's C `C.GOLD` is `37`, `RING - 1` is `1023` and `A.pal.length` is `104`.

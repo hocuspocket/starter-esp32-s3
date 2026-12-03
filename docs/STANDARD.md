@@ -23,7 +23,7 @@ A Hocus Pocket starter is a repository for one platform that a person forks to m
 | `LICENSES/` | everyone | the texts of the other licences used in the repository, each under its short name |
 | `package.json` | tools | `npm test` is the one command that proves the repository |
 | `tools/build-site.js`, `docs/PUBLISHING.md` | publishers | build the playable site and board manifests, and explain the fork settings |
-| `.github/workflows/build.yml`, `publish.yml`, `firmware.yml` | automation | the reusable publisher, its caller and the upstream firmware release |
+| `.github/workflows/pages.yml`, `publish.yml`, `firmware.yml`, `build.yml`, `build-image.yml` | automation | the reusable publisher and its caller, the upstream firmware release, the verified build the catalogue trusts, and the build image |
 | `release-please-config.json`, `.release-please-manifest.json` | releases | version rules and the last released version |
 | `_site/` | generated | the default Pages output, with a generated ignore file; never commit it |
 
@@ -38,8 +38,9 @@ The platform's own code has no fixed place, because platforms differ. In this st
 ## Automation files
 
 `.github/workflows/` holds GitHub Actions workflows. `.github/dependabot.yml`
-sets dependency update rules. `.devcontainer/` holds the development container
-and `.devcontainer/.nvmrc`, the Node version shared with CI. These paths are
+sets dependency update rules. `.devcontainer/` holds the build image, which is also
+the development container, and `.devcontainer/.nvmrc`, the Node version shared
+with CI. These paths are
 optional in a fork. When present, the two folders must be directories and the
 configuration paths must be files. A fork that keeps `test.yml` must also keep
 its Node version file.

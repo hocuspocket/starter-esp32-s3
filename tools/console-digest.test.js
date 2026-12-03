@@ -81,7 +81,7 @@ try {
     assert.deepEqual(guards[0][1].split(",").map((name) => name.trim()).sort(), [...TEST_TOOL_PACKAGES].sort());
   });
   test("shipping jobs omit dev packages and call tools directly", () => {
-    for (const [file, expected] of [["firmware.yml", ["build"]], ["build.yml", ["firmware", "site"]]]) {
+    for (const [file, expected] of [["firmware.yml", ["build"]], ["pages.yml", ["firmware", "site"]]]) {
       const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows", file), "utf8");
       const jobs = [...workflow.matchAll(/^  ([\w-]+):\n([\s\S]*?)(?=^  [\w-]+:\n|$(?![\s\S]))/gm)];
       const shipping = jobs.filter(([, name, body]) => expected.includes(name) || /tools\/firmware\.js|npm run firmware|tools\/build-site\.js.*--(?:out|firmware-only)/.test(body));

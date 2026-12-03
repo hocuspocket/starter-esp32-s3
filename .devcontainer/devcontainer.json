@@ -1,16 +1,8 @@
 {
-  "name": "Hocus Pocket ESP32-S3",
-  // espressif/idf:v6.0.2, multi-platform index checked on 2026-12-01.
-  "image": "espressif/idf@sha256:0d8c9773d48a327233f9c1d7c654ff0bcf133ae24503ea2e97a57cfe02b8cb67",
-  "features": {
-    // ghcr.io/devcontainers/features/node:2.1.2
-    "ghcr.io/devcontainers/features/node@sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17": {
-      "version": "none",
-      "nvmVersion": "0.40.3",
-      "pnpmVersion": "none",
-      "nodeGypDependencies": false
-    }
+  "name": "Hocus Pocket",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
   },
-  "postCreateCommand": "bash .devcontainer/setup.sh",
-  "remoteUser": "root"
+  "postCreateCommand": "cmp package-lock.json /opt/hocus/package-lock.json || echo 'package-lock.json differs from the image; rebuild the container'"
 }

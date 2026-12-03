@@ -1,0 +1,53 @@
+# The project's build image (.devcontainer/Dockerfile), published to
+# ghcr.io/hocuspocket/build and attested, when main changes what goes into it.
+# build.yml's firmware job can then name it by digest and fetch nothing: no
+# setup-node, no npm ci, no component registry. Until that digest is pinned
+# there, build.yml keeps Espressif's image (docs/BUILDING-FIRMWARE.md).
+
+name: build image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .devcontainer/**
+      - package-lock.json
+      - firmware/dependencies.lock
+      - firmware/main/idf_component.yml
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: push
+        name: Build the image, push it under this commit, and record its digest
+        env:
+          REPOSITORY: ghcr.io/hocuspocket/build
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          docker build --pull -f .devcontainer/Dockerfile -t "$REPOSITORY:$GITHUB_SHA" .
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$REPOSITORY:$GITHUB_SHA"
+          digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$REPOSITORY:$GITHUB_SHA")"
+          digest="${digest#*@}"
+          case "$digest" in sha256:????????????????????????????????????????????????????????????????) ;; *) echo "no digest: $digest"; exit 1 ;; esac
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "image $REPOSITORY@$digest" >> "$GITHUB_STEP_SUMMARY"
+          docker logout ghcr.io
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/hocuspocket/build
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

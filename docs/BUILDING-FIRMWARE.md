@@ -41,26 +41,10 @@ the first ESP-IDF build took 68 seconds, and a whole run after that 19 seconds.
 
 ### Installing ESP-IDF (once)
 
-Alternatively, open this repository in a development container using
-`.devcontainer/devcontainer.json`. It pins Espressif's `v6.0.2` image by its
-multi-platform digest and the Node feature by its digest. The setup script
-reads `.devcontainer/.nvmrc`, the same Node version file as `test.yml`, then
-installs the locked npm dependencies without package scripts and Chromium
-with its system packages. Once setup finishes, run `npm run firmware` in
-the container terminal. The first setup and build need network access.
-
-CI can use the same `image` digest. The base ESP-IDF image has no Node feature;
-CI must install the Node version from `.devcontainer/.nvmrc` before running
-`npm run firmware`. `firmware/build.sh` writes its build and sdkconfig under
-`firmware/`. For an isolated check, copy the firmware to a temporary directory
-and invoke `idf.py` there with `-B`, `SDKCONFIG` and `SDKCONFIG_DEFAULTS`, as
-`build.sh` does. Component downloads also write into that temporary copy.
-
-The tag and digest were checked on 2026-12-01. Espressif describes the image
-as "intended for building applications and libraries with specific versions
-of ESP-IDF" in its [v6.0.2 image guide](https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/tools/idf-docker-image.html).
-The tracked documentation and `tools/firmware.js` name 6.0.2. This tree has no
-generated `sdkconfig` or `dependencies.lock` to establish a past build version.
+Or skip this and use the build image below, which carries ESP-IDF and the
+rest. Espressif describes its image, the one the build image starts from, as
+"intended for building applications and libraries with specific versions of
+ESP-IDF" in its [v6.0.2 image guide](https://docs.espressif.com/projects/esp-idf/en/v6.0.2/esp32s3/api-guides/tools/idf-docker-image.html).
 
 ```
 mkdir -p ~/esp && cd ~/esp
@@ -72,6 +56,31 @@ The firmware command finds it at `~/esp/esp-idf` by itself. If you put it
 elsewhere, set `IDF_PATH` to that folder. The first build also fetches three
 Espressif components (`led_strip`, `esp_lcd_ili9341`, `esp_codec_dev`), so it
 needs the network once.
+
+### Or the build image, with nothing to install
+
+`.devcontainer/` holds the project's build image: ESP-IDF 6.0.2 pinned by
+digest, Node 22.23.2 checked against nodejs.org's published SHA-256, the
+packages in `package-lock.json`, and the Espressif components at the versions
+and hashes in `firmware/dependencies.lock`. VS Code, GitHub Codespaces and
+other dev-container tools open the repository in it directly. By hand, with
+Docker or Podman:
+
+```
+podman build -f .devcontainer/Dockerfile -t hocuspocket-build .
+podman run --rm --network=none -v "$PWD":/work -w /work hocuspocket-build \
+  bash -c 'cmp package-lock.json /opt/hocus/package-lock.json && node tools/firmware.js --board es3n28p --no-check'
+```
+
+The `cmp` refuses a checkout whose lockfile is not the one the image was built
+from; rebuild the image after changing either lock file. With the network off,
+the build fetches nothing, and it makes the same bytes as a local ESP-IDF
+install: on 2026-12-03 both boards' merged images had the same SHA-256 from
+the image and from `~/esp/esp-idf` (es3n28p `ce3e40ab…`, devkitc `17e8eb5c…`).
+`tools/firmware-check.js` keeps the image's ESP-IDF digest and Node version
+equal to `build.yml`'s and to `.devcontainer/.nvmrc`, the Node version the
+other workflows install. The image has no browser: for the page checks in
+`npm test`, run `npx playwright install --with-deps chromium` in it once.
 
 ## Quick start
 
@@ -122,6 +131,15 @@ A successful run ends like this:
 | `--flash <port>` | Flash the board after building. Close the serial pad or any monitor first: only one program can hold the port. |
 | `--music` | Also convert the music to the console's format, in `firmware/sdcard/` (needs ffmpeg). |
 | `--no-check` | Skip the comparison with the goldens. Faster, but you lose the guarantee. |
+| `--games a,b` | Build these games, in this order, instead of the list in `hocus.json`. |
+| `--strict-settings` | Every game's settings strict: names, paths and the C prefix from the id, and only the tuning keys from `build` (`tools/jsc/README.md`). |
+| `--data <dir>` | Compile each game from `<dir>/<id>.json`, its game data (`node tools/jsc/data.js <id>`), running nothing of the game's. |
+
+The last three are for the catalogue's verified build, which builds games whose authors it does not trust.
+
+That build is `.github/workflows/build.yml`, a reusable workflow a fork calls at a released commit of this repository. It has four jobs: `prepare` makes the game data by running the author's code with no token, `replay` makes pictures for people, `firmware` builds from the games as text and their checked data inside ESP-IDF's container by digest, and `attest` checks that the console built is the workflow's own commit before it signs the image and `build.json`. The scripts it runs are in `tools/verified/`. `tools/check-workflows.js` refuses a cache, an action not pinned to a commit, a container not pinned to a digest, a job without its own permissions and `${{ }}` inside a script, and `tools/verified-check.js` tests the scripts and the workflow's own attest step without GitHub. Both run in `npm test`; actionlint 1.7.12 passes the workflow too. The design, and why each job may do what it does, is in the catalogue's `docs/verified-build.md`.
+
+Every build also writes `firmware/build-<board>/hocuspocket-merged.bin`: the bootloader, the partition table and the app in one file, written to flash at offset 0, and prints its SHA-256. The build is reproducible: `CONFIG_APP_REPRODUCIBLE_BUILD` takes the date, time and paths out of the image, and the version is `CONFIG_APP_PROJECT_VER`, kept equal to `package.json`'s, rather than `git describe`. Two builds of the same tree, one in a git checkout and one in a plain copy at another path, gave the same merged image on 2026-12-03. A board's `sdkconfig.<board>` from an older build keeps its old settings, because ESP-IDF reads the defaults only for options a sdkconfig does not set yet: delete it once to pick these up.
 
 Its four steps, which you can also run one at a time:
 
