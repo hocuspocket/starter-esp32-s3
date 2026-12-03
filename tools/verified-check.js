@@ -59,6 +59,11 @@ function repo(name, files) {
     ["a local action", step("      - uses: ./fork/evil"), /a local action/],
     ["setup-node with its default cache", step("      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n        with:\n          node-version: 22"), /setup-node without package-manager-cache: false/],
     ["setup-node with its cache on", step("      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n        with:\n          package-manager-cache: true"), /a cache setting: package-manager-cache/],
+    ["an explicit key hiding a run script", step("      - name: x\n        ? run\n        : echo ${{ github.head_ref }}"), /an explicit key/],
+    ["an explicit key hiding an unpinned action", step("      - ? uses\n        : actions/checkout@main"), /an explicit key/],
+    ["a cache input in capitals", step("      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n        with:\n          package-manager-cache: false\n          Cache: npm"), /a cache setting: cache/],
+    ["an action that caches by default", step("      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c"), /not on the list/],
+    ["an action that runs a script it is given", step("      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd\n        with:\n          script: console.log(1)"), /not on the list/],
     ["a YAML tag", step("      - run: !!str echo"), /a YAML tag/],
     ["a second document", YML + "---\non: push\n", /a second YAML document/],
     ["a YAML anchor", YML.replace("    permissions: {}\n    outputs:\n      artifact-id: ${{ steps.upload.outputs.artifact-id }}", "    permissions: &none {}\n    outputs:\n      artifact-id: ${{ steps.upload.outputs.artifact-id }}"), /anchor, alias or merge key/]
@@ -84,13 +89,7 @@ function repo(name, files) {
   assert.notStrictEqual(digest(con), d0, "a changed console file changes the digest");
 
   // 3. prepare, in a copy of this repository, with a fork that holds the sample game.
-  const copy = path.join(tmp, "starter");
-  for (const rel of spawnSync("git", ["ls-files", "-co", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" }).stdout.split("\n").filter(Boolean)) {
-    if (!fs.existsSync(path.join(ROOT, rel)) || /^firmware\/build(-|\/)/.test(rel)) continue;
-    fs.mkdirSync(path.dirname(path.join(copy, rel)), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, rel), path.join(copy, rel));
-  }
-  fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(copy, "node_modules"));
+  const copy = require("./repo-copy.js")("hocus-verified-copy-");
   const fork = path.join(tmp, "fork");
   fs.cpSync(path.join(ROOT, "games", "scarf-trick"), path.join(fork, "games", "scarf-trick"), { recursive: true });
   const prep = (games) => spawnSync(process.execPath, [path.join(copy, "tools", "verified", "prepare.js"), "--fork", fork, "--games", games, "--out", path.join(tmp, "data")], { encoding: "utf8" });
@@ -215,5 +214,5 @@ function repo(name, files) {
   assert.match(r.out, /the image is not the one build.json names/);
   tokens.close();
 
-  console.log("verified-check: 24 workflow breaks refused; the console digest; prepare; fetch-games against a stand-in API (tampered, truncated, linked, missing, unauthorised); the manifest; build.yml's attest check against a stand-in token service, an impostor starter commit included");
+  console.log("verified-check: 29 workflow breaks refused; the console digest; prepare; fetch-games against a stand-in API (tampered, truncated, linked, missing, unauthorised); the manifest; build.yml's attest check against a stand-in token service, an impostor starter commit included");
 })().catch((e) => { console.error(e); process.exit(1); });

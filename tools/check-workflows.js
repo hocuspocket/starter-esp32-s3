@@ -9,7 +9,8 @@
      - permissions: {} at the top, and each job naming its own;
      - no ${{ }} inside a run script: a value reaches a script through env, so it
        cannot become part of the script's text;
-     - setup-node with package-manager-cache: false, as it caches by default;
+     - only the actions on ALLOWED below, and setup-node with
+       package-manager-cache: false, as it caches by default;
      - no local action (uses: ./...), which would come from whatever was checked out;
      - plain block style only: no flow style, quoted keys, quoted run scripts,
        tags, anchors, aliases, merge keys or second documents, so the reading
@@ -25,6 +26,8 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
+/* The actions a workflow here may use: each one read, and none that runs a script it is given or caches by default but setup-node. */
+const ALLOWED = ["actions/checkout", "actions/setup-node", "actions/upload-artifact", "actions/download-artifact", "actions/attest-build-provenance"];
 const PINNED = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\/[A-Za-z0-9_./-]+)?@([0-9a-f]{40}|[0-9a-f]{64})$/;
 
 function check(text) {
@@ -53,9 +56,11 @@ function check(text) {
     const bare = body.replace(/\$\{\{.*?\}\}/g, "");
     if (/[{}\[\]]/.test(bare) && !/^(?:-\s+)?permissions:\s*\{\}$/.test(body)) say(n, "flow style ({ } or [ ]); write it in block style");
     if (/^(?:-\s+)?["']/.test(body)) say(n, "a quoted key");
+    if (/^(?:-\s+)?\?(\s|$)/.test(body)) say(n, "an explicit key (? key)");
     if (/(^|[\s:])!{1,2}[A-Za-z]/.test(bare)) say(n, "a YAML tag");
     if (indent === 0 && /^(---|\.\.\.)/.test(body)) say(n, "a second YAML document");
-    const key = (/^(?:-\s+)?([A-Za-z0-9_-]+)\s*:/.exec(body) || [])[1];
+    // Input names are not case-sensitive in Actions, so neither is this.
+    const key = ((/^(?:-\s+)?([A-Za-z0-9_-]+)\s*:/.exec(body) || [])[1] || "").toLowerCase() || undefined;
     const value = body.replace(/^(?:-\s+)?[A-Za-z0-9_-]+\s*:\s*/, "");
     if (/(^|\s)[&*][A-Za-z0-9_-]+/.test(body.replace(/'[^']*'|"[^"]*"/g, "")) || /^<<\s*:/.test(body)) say(n, "a YAML anchor, alias or merge key");
     if (key === "run") {
@@ -69,6 +74,7 @@ function check(text) {
       else if (u.startsWith("docker://")) { if (!/@sha256:[0-9a-f]{64}$/.test(u)) say(n, "a container not pinned to a digest: " + u); }
       else if (u.startsWith(".")) say(n, "a local action, which would come from whatever was checked out: " + u);
       else if (!PINNED.test(u)) say(n, "an action not pinned to a full commit: " + u);
+      else if (!ALLOWED.includes(u.split("@")[0])) say(n, "an action not on the list in tools/check-workflows.js: " + u.split("@")[0]);
       if (/^actions\/setup-node@/.test(u)) setupNode = true;
     }
     if (key === "package-manager-cache") { if (value === "false") nodeCacheOff = true; else say(n, "a cache setting: package-manager-cache"); }
