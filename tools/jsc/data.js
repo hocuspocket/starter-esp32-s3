@@ -28,6 +28,9 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const assets = require("./assets.js");
+const carts = require("../carts.js");
+const { Compiler } = require("./compile.js");
 
 const FORMAT = 1;
 const TYPED = ["Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array", "Int32Array", "Uint32Array"];
@@ -104,9 +107,7 @@ function decode(j, where, depth, count) {
 
 /* Run the game's set-up as jsc does, and write down what it produced. */
 function make(cfg, src) {
-  const assets = require("./assets.js");
-  const { Compiler } = require("./compile.js");
-  const values = assets.values(require("../carts.js").ROOT, cfg);
+  const values = assets.values(carts.ROOT, cfg);
   const comp = new Compiler(cfg, src, assets.fromValues(cfg, values));
   comp.run();
   const out = { format: FORMAT, id: cfg.id, assets: {}, snapshot: {} };
@@ -150,7 +151,7 @@ function read(text, cfg) {
   return { assets, snapshot };
 }
 
-module.exports = { FORMAT, TYPED, LIMITS, DataError, encode, decode, make, read };
+module.exports = { DataError, encode, make, read };
 
 if (require.main === module) {
   const argv = process.argv.slice(2);
@@ -159,8 +160,8 @@ if (require.main === module) {
   const id = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out")[0];
   if (!id) { console.error("usage: node tools/jsc/data.js <id> [--out FILE] [--strict-settings]"); process.exit(2); }
   try {
-    const cfg = require("../carts.js").config(id, { strict: argv.includes("--strict-settings") });
-    const src = fs.readFileSync(path.join(require("../carts.js").ROOT, cfg.source), "utf8");
+    const cfg = carts.config(id, { strict: argv.includes("--strict-settings") });
+    const src = fs.readFileSync(path.join(carts.ROOT, cfg.source), "utf8");
     const text = JSON.stringify(make(cfg, src)) + "\n";
     if (file) { fs.writeFileSync(file, text); console.log("data " + id + ": wrote " + file + " (" + text.length + " bytes)"); }
     else process.stdout.write(text);

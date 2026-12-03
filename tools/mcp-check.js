@@ -7,21 +7,10 @@
 "use strict";
 const assert = require("assert");
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
-const { spawn, spawnSync } = require("child_process");
+const { spawn } = require("child_process");
 
-const ROOT = path.resolve(__dirname, "..");
-const copy = fs.mkdtempSync(path.join(os.tmpdir(), "hocus-mcp-"));
-process.on("exit", () => fs.rmSync(copy, { recursive: true, force: true }));
-// The files git knows, as they are now, and this tool; node_modules is shared, not copied.
-const listed = spawnSync("git", ["ls-files", "-co", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" }).stdout.split("\n").filter(Boolean);
-for (const rel of listed) {
-  if (!fs.existsSync(path.join(ROOT, rel))) continue;
-  fs.mkdirSync(path.dirname(path.join(copy, rel)), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, rel), path.join(copy, rel));
-}
-fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(copy, "node_modules"));
+const copy = require("./repo-copy.js")("hocus-mcp-");
 
 const server = spawn(process.execPath, [path.join(copy, "tools", "mcp.js")], { cwd: copy, stdio: ["pipe", "pipe", "inherit"] });
 const waiting = new Map(), stray = [];

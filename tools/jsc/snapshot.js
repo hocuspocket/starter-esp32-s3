@@ -137,4 +137,4 @@ function snapshot(comp) {
   return values;
 }
 
-module.exports = { snapshot, wanted, wantedKeys, isPlain };
+module.exports = { snapshot, wantedKeys };

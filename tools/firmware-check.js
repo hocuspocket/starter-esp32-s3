@@ -15,13 +15,7 @@ const { spawnSync } = require("child_process");
 const ROOT = path.resolve(__dirname, "..");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hocus-firmware-"));
 process.on("exit", () => fs.rmSync(tmp, { recursive: true, force: true }));
-const copy = path.join(tmp, "repo");
-for (const rel of spawnSync("git", ["ls-files", "-co", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" }).stdout.split("\n").filter(Boolean)) {
-  if (!fs.existsSync(path.join(ROOT, rel)) || /^firmware\/build(-|\/)/.test(rel)) continue;
-  fs.mkdirSync(path.dirname(path.join(copy, rel)), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, rel), path.join(copy, rel));
-}
-fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(copy, "node_modules"));
+const copy = require("./repo-copy.js")("hocus-firmware-");
 
 // The stand-in ESP-IDF: export.sh puts idf.py and esptool first on PATH. Each logs its arguments, one a line.
 const idf = path.join(tmp, "idf"), bin = path.join(idf, "bin"), log = path.join(tmp, "calls.log");

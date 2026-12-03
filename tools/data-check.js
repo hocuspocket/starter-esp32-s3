@@ -75,13 +75,7 @@ for (const [what, v] of [["a function", { f() {} }], ["a getter", Object.defineP
 }
 // And in a copy whose asset scripts would throw if run, the compile from game data is unchanged.
 {
-  const copy = path.join(tmp, "copy");
-  for (const rel of spawnSync("git", ["ls-files", "-co", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" }).stdout.split("\n").filter(Boolean)) {
-    if (!fs.existsSync(path.join(ROOT, rel))) continue;
-    fs.mkdirSync(path.dirname(path.join(copy, rel)), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, rel), path.join(copy, rel));
-  }
-  fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(copy, "node_modules"));
+  const copy = require("./repo-copy.js")("hocus-data-copy-");
   fs.writeFileSync(path.join(copy, "games", id, "assets.js"), "throw new Error(\"the asset script ran\");\n");
   const file = path.join(tmp, id + "-plain.json");
   fs.writeFileSync(file, made[id]);
