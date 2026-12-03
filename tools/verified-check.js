@@ -51,6 +51,16 @@ function repo(name, files) {
     ["${{ }} in a run script", YML.replace('node tools/verified/prepare.js --fork ../fork --games "$GAMES"', "node tools/verified/prepare.js --fork ../fork --games ${{ inputs.games }}"), /inside a run script/],
     ["${{ }} in a one-line run", step("      - run: echo ${{ github.event.issue.title }}"), /inside a run script/],
     ["pull_request_target", YML.replace("on:\n", "on:\n  pull_request_target:\n"), /pull_request_target/],
+    ["flow style with an unpinned, cached action", step("      - { uses: actions/setup-node@v4, with: { cache: npm } }"), /flow style/],
+    ["a quoted uses key", step("      - \"uses\": actions/setup-node@v4\n        \"with\":\n          \"cache\": npm"), /a quoted key/],
+    ["a flow-style with on a pinned action", step("      - uses: some/action@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n        with: { cache: npm }"), /flow style/],
+    ["a quoted multi-line run script", step("      - run: \"echo one\n          ${{ github.event.issue.title }}\""), /a quoted run script|inside a run script/],
+    ["${{ }} on the next line of a plain run", step("      - run: echo one\n          ${{ github.event.issue.title }}"), /inside a run script/],
+    ["a local action", step("      - uses: ./fork/evil"), /a local action/],
+    ["setup-node with its default cache", step("      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n        with:\n          node-version: 22"), /setup-node without package-manager-cache: false/],
+    ["setup-node with its cache on", step("      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\n        with:\n          package-manager-cache: true"), /a cache setting: package-manager-cache/],
+    ["a YAML tag", step("      - run: !!str echo"), /a YAML tag/],
+    ["a second document", YML + "---\non: push\n", /a second YAML document/],
     ["a YAML anchor", YML.replace("    permissions: {}\n    outputs:\n      artifact-id: ${{ steps.upload.outputs.artifact-id }}", "    permissions: &none {}\n    outputs:\n      artifact-id: ${{ steps.upload.outputs.artifact-id }}"), /anchor, alias or merge key/]
   ]) {
     const problems = check(text);
@@ -168,7 +178,7 @@ function repo(name, files) {
     fs.writeFileSync(path.join(work, "out", "build.json"), JSON.stringify(build));
     fs.writeFileSync(path.join(work, "out", "hocuspocket-merged.bin"), img || image);
     return new Promise((ok) => {
-      const child = require("child_process").spawn(process.execPath, ["--input-type=module", "-"], { cwd: work, env: Object.assign({}, process.env, { ACTIONS_ID_TOKEN_REQUEST_URL: "http://127.0.0.1:" + tokens.address().port + "/token?api-version=2.0", ACTIONS_ID_TOKEN_REQUEST_TOKEN: "request-token" }) });
+      const child = require("child_process").spawn(process.execPath, ["--input-type=module", "-"], { cwd: work, env: Object.assign({}, process.env, { STARTER: recorded, ACTIONS_ID_TOKEN_REQUEST_URL: "http://127.0.0.1:" + tokens.address().port + "/token?api-version=2.0", ACTIONS_ID_TOKEN_REQUEST_TOKEN: "request-token" }) });
       let out = "";
       child.stdout.on("data", (d) => { out += d; });
       child.stderr.on("data", (d) => { out += d; });
@@ -176,6 +186,7 @@ function repo(name, files) {
       child.stdin.end(script);
     });
   };
+  let recorded = STARTER;   // what the firmware job's head step recorded
   const good = { starter: STARTER, image: { file: "hocuspocket-merged.bin", sha256: sha256(image) } };
   claims = { job_workflow_sha: STARTER };
   r = await attest(good);
@@ -184,7 +195,16 @@ function repo(name, files) {
   claims = { job_workflow_sha: "c".repeat(64) };
   r = await attest(good);
   assert.strictEqual(r.code, 1);
-  assert.match(r.out, /build.json names starter b{64}, and this workflow is c{64}/);
+  assert.match(r.out, /the firmware job checked out b{64}, and this workflow is c{64}/);
+  // An impostor starter commit whose own tools write the release commit into build.json: the recorded checkout gives it away.
+  claims = { job_workflow_sha: STARTER };
+  recorded = "d".repeat(64);
+  r = await attest(good);
+  assert.strictEqual(r.code, 1);
+  assert.match(r.out, /the firmware job checked out d{64}, and this workflow is b{64}/);
+  recorded = STARTER;
+  r = await attest(Object.assign({}, good, { starter: "d".repeat(64) }));
+  assert.match(r.out, /build.json names starter d{64}, and the firmware job checked out b{64}/);
   claims = {};
   r = await attest(good);
   assert.match(r.out, /no job_workflow_sha/);
@@ -195,5 +215,5 @@ function repo(name, files) {
   assert.match(r.out, /the image is not the one build.json names/);
   tokens.close();
 
-  console.log("verified-check: 14 workflow breaks refused; the console digest; prepare; fetch-games against a stand-in API (tampered, truncated, linked, missing, unauthorised); the manifest; build.yml's attest check against a stand-in token service");
+  console.log("verified-check: 24 workflow breaks refused; the console digest; prepare; fetch-games against a stand-in API (tampered, truncated, linked, missing, unauthorised); the manifest; build.yml's attest check against a stand-in token service, an impostor starter commit included");
 })().catch((e) => { console.error(e); process.exit(1); });

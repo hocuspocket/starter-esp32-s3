@@ -9,8 +9,12 @@
      - permissions: {} at the top, and each job naming its own;
      - no ${{ }} inside a run script: a value reaches a script through env, so it
        cannot become part of the script's text;
-     - no pull_request_target, and no YAML anchors, aliases or merge keys, which
-       would let one line stand for another.
+     - setup-node with package-manager-cache: false, as it caches by default;
+     - no local action (uses: ./...), which would come from whatever was checked out;
+     - plain block style only: no flow style, quoted keys, quoted run scripts,
+       tags, anchors, aliases, merge keys or second documents, so the reading
+       here is the reading GitHub makes;
+     - no pull_request_target.
 
      node tools/check-workflows.js [file...]      part of npm test
 
@@ -26,32 +30,50 @@ const PINNED = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\/[A-Za-z0-9_./-]+)?@([0-9a-f]
 function check(text) {
   const problems = [];
   const lines = text.split(/\r?\n/);
-  let run = -1;                     // the indent of the run: key whose block we are in, or -1
+  let run = -1;                     // the indent of the run: key whose script we are in, or -1
   let jobsIndent = -1, jobIndent = -1, job = null, jobHasPermissions = true;
+  let step = -1, setupNode = false, nodeCacheOff = false;   // the list item we are in, and its setup-node state
   let topPermissions = false;
   const say = (n, what) => problems.push("line " + (n + 1) + ": " + what);
   const endJob = (n) => { if (job && !jobHasPermissions) say(n, "the job " + job + " does not name its permissions"); };
+  const endStep = (n) => { if (step >= 0 && setupNode && !nodeCacheOff) say(n, "setup-node without package-manager-cache: false"); step = -1; setupNode = nodeCacheOff = false; };
   lines.forEach((line, n) => {
     const indent = line.search(/\S/);
     if (indent < 0 || /^\s*#/.test(line)) return;
+    // Whatever style a run script is written in, every deeper line belongs to it.
     if (run >= 0 && indent > run) {
       if (/\$\{\{/.test(line)) say(n, "${{ }} inside a run script; pass the value through env");
       return;
     }
     run = -1;
     const body = line.slice(indent).replace(/\s+#.*$/, "");
+    if (step >= 0 && (indent < step || (indent === step && body.startsWith("-")))) endStep(n);
+    if (body.startsWith("- ") && step < 0) step = indent;
+    // Only plain block style: one shape per meaning, so no line can stand for another.
+    const bare = body.replace(/\$\{\{.*?\}\}/g, "");
+    if (/[{}\[\]]/.test(bare) && !/^(?:-\s+)?permissions:\s*\{\}$/.test(body)) say(n, "flow style ({ } or [ ]); write it in block style");
+    if (/^(?:-\s+)?["']/.test(body)) say(n, "a quoted key");
+    if (/(^|[\s:])!{1,2}[A-Za-z]/.test(bare)) say(n, "a YAML tag");
+    if (indent === 0 && /^(---|\.\.\.)/.test(body)) say(n, "a second YAML document");
     const key = (/^(?:-\s+)?([A-Za-z0-9_-]+)\s*:/.exec(body) || [])[1];
     const value = body.replace(/^(?:-\s+)?[A-Za-z0-9_-]+\s*:\s*/, "");
     if (/(^|\s)[&*][A-Za-z0-9_-]+/.test(body.replace(/'[^']*'|"[^"]*"/g, "")) || /^<<\s*:/.test(body)) say(n, "a YAML anchor, alias or merge key");
-    if (key === "run") { if (/^[|>]/.test(value)) run = indent + (body.startsWith("-") ? 2 : 0); else if (/\$\{\{/.test(value)) say(n, "${{ }} inside a run script; pass the value through env"); }
+    if (key === "run") {
+      if (/^["']/.test(value)) say(n, "a quoted run script; write it as a block (run: |)");
+      if (/\$\{\{/.test(value)) say(n, "${{ }} inside a run script; pass the value through env");
+      run = indent + (body.startsWith("-") ? 2 : 0);
+    }
     if (key === "uses") {
       const u = value.replace(/^["']|["']$/g, "");
       if (/(^|\/)cache(@|\/|$)/.test(u)) say(n, "a cache action: " + u);
       else if (u.startsWith("docker://")) { if (!/@sha256:[0-9a-f]{64}$/.test(u)) say(n, "a container not pinned to a digest: " + u); }
-      else if (!u.startsWith("./") && !PINNED.test(u)) say(n, "an action not pinned to a full commit: " + u);
+      else if (u.startsWith(".")) say(n, "a local action, which would come from whatever was checked out: " + u);
+      else if (!PINNED.test(u)) say(n, "an action not pinned to a full commit: " + u);
+      if (/^actions\/setup-node@/.test(u)) setupNode = true;
     }
+    if (key === "package-manager-cache") { if (value === "false") nodeCacheOff = true; else say(n, "a cache setting: package-manager-cache"); }
     if (key === "image" || key === "container") {
-      if (value && !/^\{?\s*$/.test(value) && !/@sha256:[0-9a-f]{64}["']?$/.test(value)) say(n, "a container not pinned to a digest: " + value);
+      if (value && !/@sha256:[0-9a-f]{64}["']?$/.test(value)) say(n, "a container not pinned to a digest: " + value);
     }
     if (key === "cache" || key === "cache-dependency-path" || key === "restore-keys" || key === "lookup-only") say(n, "a cache setting: " + key);
     if (/actions\/cache\b/.test(body)) say(n, "actions/cache");
@@ -65,6 +87,7 @@ function check(text) {
       else if (job && indent === jobIndent + 2 && key === "permissions") jobHasPermissions = true;
     }
   });
+  endStep(lines.length - 1);
   endJob(lines.length - 1);
   if (!topPermissions) problems.unshift("permissions: {} is not at the top");
   return problems;

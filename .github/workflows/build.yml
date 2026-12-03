@@ -62,6 +62,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.23.2
+          package-manager-cache: false
       - name: The game data, made by running the author's asset scripts and set-up
         env:
           GAMES: ${{ inputs.games }}
@@ -94,15 +95,28 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.23.2
+          package-manager-cache: false
       # attest needs only firmware, so a failure here shows on the run without stopping the build.
-      - name: Pictures and a replay of each game, for people only; nothing here reaches the firmware
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: data
+          digest-mismatch: error
+      - name: Pictures and a replay of each game, its C compiled from prepare's data, for people only
         env:
           GAMES: ${{ inputs.games }}
         run: |
           cd starter && npm ci --ignore-scripts --no-audit --no-fund
-          node tools/verified/prepare.js --fork ../fork --games "$GAMES" --out ../data
           for id in ${GAMES//,/ }; do
-            cp "../fork/games/$id/tape.json" "../fork/games/$id/golden.json" "games/$id/"
+            mkdir -p "games/$id"
+            for f in assets.js game.js cart.json tape.json golden.json; do
+              if [ ! -f "../fork/games/$id/$f" ] || [ -L "../fork/games/$id/$f" ]; then echo "games/$id/$f is not a plain file"; exit 1; fi
+              cp "../fork/games/$id/$f" "games/$id/"
+            done
+          done
+          node tools/carts.js --games "$GAMES" --strict
+          for id in ${GAMES//,/ }; do
+            node tools/jsc/cli.js "$id" --strict-settings --data "../data/$id.json"
             node tools/shot.js "$id"
             node tools/replay.js "$id"
           done
@@ -123,6 +137,7 @@ jobs:
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
       artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+      starter: ${{ steps.head.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,9 +145,16 @@ jobs:
           ref: ${{ inputs.starter-commit }}
           path: starter
           persist-credentials: false
+      # The commit checked out, recorded before any of its code runs: a later step
+      # cannot change this step's output, and attest compares it with its own commit.
+      - id: head
+        run: |
+          git config --global --add safe.directory "$PWD/starter"
+          echo "commit=$(git -C starter rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.23.2
+          package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
@@ -144,7 +166,6 @@ jobs:
           BOARD: ${{ inputs.board }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          git config --global --add safe.directory "$PWD/starter"
           cd starter && npm ci --ignore-scripts --no-audit --no-fund
           before="$(node tools/verified/console-digest.js)"
           node tools/verified/fetch-games.js --games "$GAMES" --record ../blobs.json
@@ -172,6 +193,8 @@ jobs:
           path: out
           digest-mismatch: error
       - name: Refuse unless the console built is this workflow's own commit, and the image is the one in build.json
+        env:
+          STARTER: ${{ needs.firmware.outputs.starter }}
         run: |
           node --input-type=module - <<'CHECK'
           import { readFileSync } from "node:fs";
@@ -183,7 +206,8 @@ jobs:
           const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
           const m = JSON.parse(readFileSync("out/build.json", "utf8"));
           if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(claims.job_workflow_sha || "")) throw new Error("no job_workflow_sha in the identity token");
-          if (claims.job_workflow_sha !== m.starter) throw new Error("build.json names starter " + m.starter + ", and this workflow is " + claims.job_workflow_sha);
+          if (claims.job_workflow_sha !== env.STARTER) throw new Error("the firmware job checked out " + env.STARTER + ", and this workflow is " + claims.job_workflow_sha);
+          if (m.starter !== env.STARTER) throw new Error("build.json names starter " + m.starter + ", and the firmware job checked out " + env.STARTER);
           const image = createHash("sha256").update(readFileSync("out/hocuspocket-merged.bin")).digest("hex");
           if (m.image.file !== "hocuspocket-merged.bin" || image !== m.image.sha256) throw new Error("the image is not the one build.json names");
           console.log("attest: starter " + m.starter + ", image " + image);
