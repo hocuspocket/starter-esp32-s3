@@ -1,0 +1,195 @@
+# The verified build: a fork's games built into firmware that the catalogue can
+# trust, with an attestation that names this workflow as the signer. The design,
+# what each job may run and why, is the catalogue's docs/verified-build.md.
+#
+# A fork calls it from a short workflow of its own, at a released commit of this
+# repository, naming that same commit as starter-commit:
+#
+#   jobs:
+#     build:
+#       uses: hocuspocket/starter-esp32-s3/.github/workflows/build.yml@<commit>
+#       with: { games: "my-game", board: "es3n28p", starter-commit: "<commit>" }
+#       permissions: { contents: read, id-token: write, attestations: write }
+#
+# Only prepare and replay run anything the author wrote, and they hold no token.
+# firmware reads the games as text and their data as checked data, and runs
+# nothing of the author's. attest checks out nothing. Nothing here restores a
+# cache (tools/check-workflows.js refuses one), and every action is pinned to a
+# commit.
+
+name: verified build
+
+on:
+  workflow_call:
+    inputs:
+      games:
+        description: The game ids to build, comma separated, in menu order
+        type: string
+        required: true
+      board:
+        description: The board, one hocus.json lists
+        type: string
+        required: true
+      starter-commit:
+        description: The commit of this repository the caller calls; attest refuses unless it is this workflow's own
+        type: string
+        required: true
+    outputs:
+      firmware-artifact-id:
+        description: The artifact holding the merged image and build.json
+        value: ${{ jobs.firmware.outputs.artifact-id }}
+
+permissions: {}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hocuspocket/starter-esp32-s3
+          ref: ${{ inputs.starter-commit }}
+          path: starter
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: fork
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.2
+      - name: The game data, made by running the author's asset scripts and set-up
+        env:
+          GAMES: ${{ inputs.games }}
+        run: |
+          cd starter && npm ci --ignore-scripts --no-audit --no-fund
+          node tools/verified/prepare.js --fork ../fork --games "$GAMES" --out ../data
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-data
+          path: data/
+          if-no-files-found: error
+
+  replay:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hocuspocket/starter-esp32-s3
+          ref: ${{ inputs.starter-commit }}
+          path: starter
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: fork
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.2
+      # attest needs only firmware, so a failure here shows on the run without stopping the build.
+      - name: Pictures and a replay of each game, for people only; nothing here reaches the firmware
+        env:
+          GAMES: ${{ inputs.games }}
+        run: |
+          cd starter && npm ci --ignore-scripts --no-audit --no-fund
+          node tools/verified/prepare.js --fork ../fork --games "$GAMES" --out ../data
+          for id in ${GAMES//,/ }; do
+            cp "../fork/games/$id/tape.json" "../fork/games/$id/golden.json" "games/$id/"
+            node tools/shot.js "$id"
+            node tools/replay.js "$id"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review-pictures
+          path: starter/shots/
+          if-no-files-found: warn
+
+  firmware:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    # ESP-IDF v6.0.2, by digest. Node comes from setup-node until the project's own
+    # build container (plan step 1.2) carries it.
+    container: espressif/idf:v6.0.2@sha256:0d8c9773d48a327233f9c1d7c654ff0bcf133ae24503ea2e97a57cfe02b8cb67
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hocuspocket/starter-esp32-s3
+          ref: ${{ inputs.starter-commit }}
+          path: starter
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: data
+          digest-mismatch: error
+      - name: Build from the games as text and their data, running nothing of the author's
+        env:
+          GAMES: ${{ inputs.games }}
+          BOARD: ${{ inputs.board }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$PWD/starter"
+          cd starter && npm ci --ignore-scripts --no-audit --no-fund
+          before="$(node tools/verified/console-digest.js)"
+          node tools/verified/fetch-games.js --games "$GAMES" --record ../blobs.json
+          node tools/firmware.js --board "$BOARD" --games "$GAMES" --strict-settings --data ../data --no-check
+          mkdir -p ../out && cp "firmware/build-$BOARD/hocuspocket-merged.bin" ../out/
+          node tools/verified/manifest.js --board "$BOARD" --games "$GAMES" --data ../data --blobs ../blobs.json --before "$before" --image ../out/hocuspocket-merged.bin --out ../out/build.json
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware
+          path: out/
+          if-no-files-found: error
+
+  attest:
+    needs: firmware
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.firmware.outputs.artifact-id }}
+          path: out
+          digest-mismatch: error
+      - name: Refuse unless the console built is this workflow's own commit, and the image is the one in build.json
+        run: |
+          node --input-type=module - <<'CHECK'
+          import { readFileSync } from "node:fs";
+          import { createHash } from "node:crypto";
+          const env = process.env;
+          const r = await fetch(env.ACTIONS_ID_TOKEN_REQUEST_URL + "&audience=hocuspocket-verified-build", { headers: { authorization: "bearer " + env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+          if (!r.ok) throw new Error("no identity token: " + r.status);
+          const token = (await r.json()).value;
+          const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+          const m = JSON.parse(readFileSync("out/build.json", "utf8"));
+          if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(claims.job_workflow_sha || "")) throw new Error("no job_workflow_sha in the identity token");
+          if (claims.job_workflow_sha !== m.starter) throw new Error("build.json names starter " + m.starter + ", and this workflow is " + claims.job_workflow_sha);
+          const image = createHash("sha256").update(readFileSync("out/hocuspocket-merged.bin")).digest("hex");
+          if (m.image.file !== "hocuspocket-merged.bin" || image !== m.image.sha256) throw new Error("the image is not the one build.json names");
+          console.log("attest: starter " + m.starter + ", image " + image);
+          CHECK
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            out/hocuspocket-merged.bin
+            out/build.json
