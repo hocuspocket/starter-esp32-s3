@@ -61,6 +61,14 @@ const said = (r) => r.content.filter((c) => c.type === "text").map((c) => c.text
   for (const t of tools) assert(t.description && t.inputSchema && t.inputSchema.type === "object", t.name + ": described, with a schema");
   assert.strictEqual((await ask("tools/call", { name: "fly", arguments: {} })).error.code, -32602, "an unknown tool");
   assert.strictEqual((await ask("server/discover", {})).error.code, -32601, "a 2026-07-28 probe finds a 2025-11-25 server");
+  assert.strictEqual((await ask("tools/call", { name: "constructor", arguments: {} })).error.code, -32602, "a name every object has is not a tool");
+
+  // A tools/call sent as a notification is not run: it could not be answered.
+  const quietTape = path.join(copy, "games", "scarf-trick", "tape.json"), tapeBefore = fs.readFileSync(quietTape, "utf8");
+  server.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "tools/call", params: { name: "tape", arguments: { id: "scarf-trick", script: "wait:1" } } }) + "\n");
+  await ask("ping", {});
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.strictEqual(fs.readFileSync(quietTape, "utf8"), tapeBefore, "a tools/call notification left the tape alone");
 
   // A bad argument is the tool's error, in words the agent can act on.
   let r = await call("compile", { id: "../../etc" });
@@ -71,6 +79,12 @@ const said = (r) => r.content.filter((c) => c.type === "text").map((c) => c.text
   assert(r.isError && /not both/.test(said(r)));
   r = await call("tape", { id: "scarf-trick", script: "wait:10; rm -rf /" });
   assert(r.isError && /script is not allowed/.test(said(r)));
+  r = await call("tape", { id: "scarf-trick", script: "" });
+  assert(r.isError && /script is not allowed/.test(said(r)), "an empty script");
+  r = await call("replay", JSON.parse('{"id": "scarf-trick", "__proto__": true}'));
+  assert(r.isError && /unknown argument: __proto__/.test(said(r)), "__proto__ as an argument");
+  r = await call("replay", { id: "scarf-trick", constructor: true });
+  assert(r.isError && /unknown argument: constructor/.test(said(r)), "constructor as an argument");
 
   // Each tool does its work.
   r = await call("compile", { id: "curtain-call" });

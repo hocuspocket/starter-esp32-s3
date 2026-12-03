@@ -51,7 +51,7 @@ const TOOLS = [
   { name: "tape", title: "Record a tape",
     description: "Write games/<id>/tape.json from a script of button presses, such as \"wait:60 start right:40 a right+a:20\", or from the game's own player in games/<id>/bot.js. Then run replay with write: true to bless it.",
     inputSchema: { type: "object", properties: { id: id,
-      script: { type: "string", pattern: "^[a-z0-9:+ ]*$", maxLength: 4000, description: "Steps separated by spaces: wait:N, button:N, button+button:N, or a button alone for a tap. Buttons: up down left right a b c d start select" },
+      script: { type: "string", pattern: "^ *[a-z][a-z0-9:+ ]*$", maxLength: 4000, description: "Steps separated by spaces: wait:N, button:N, button+button:N, or a button alone for a tap. Buttons: up down left right a b c d start select" },
       bot: { type: "boolean", description: "Use games/<id>/bot.js instead of a script" },
       ticks: { type: "integer", minimum: 1, maximum: 1000000 }, random: { type: "integer", minimum: 0, maximum: 2147483647 },
       repeat: { type: "integer", minimum: 1, maximum: 1000 } }, required: ["id"], additionalProperties: false } },
@@ -80,7 +80,7 @@ const result = (r) => ({ content: [text(r.out || (r.ok ? "ok" : "failed"))], isE
 /* Each tool checks its own arguments, so a bad one is the tool's error, which the agent can read and fix. */
 function argsError(name, a) {
   const tool = TOOLS.find((t) => t.name === name), props = tool.inputSchema.properties;
-  for (const key of Object.keys(a)) if (!props[key]) return "unknown argument: " + key;
+  for (const key of Object.keys(a)) if (!Object.hasOwn(props, key)) return "unknown argument: " + key;
   for (const key of tool.inputSchema.required || []) if (a[key] === undefined) return "missing argument: " + key;
   for (const [key, value] of Object.entries(a)) {
     const p = props[key];
@@ -131,6 +131,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"))
 async function handle(m) {
   const rid = m.id, params = m.params || {};
   const isRequest = rid !== undefined && rid !== null;
+  // A notification gets no reply, so only a notification's own methods are acted on.
+  if (!isRequest && !m.method.startsWith("notifications/")) return;
   switch (m.method) {
     case "initialize": {
       const asked = params.protocolVersion;
@@ -146,7 +148,7 @@ async function handle(m) {
     case "tools/list": return reply(rid, { tools: TOOLS });
     case "tools/call": {
       const name = params.name, a = params.arguments || {};
-      if (!CALLS[name]) return fail(rid, -32602, "Unknown tool: " + name);
+      if (!Object.hasOwn(CALLS, name)) return fail(rid, -32602, "Unknown tool: " + name);
       if (typeof a !== "object" || Array.isArray(a)) return fail(rid, -32602, "arguments must be an object");
       const bad = argsError(name, a);
       if (bad) return reply(rid, { content: [text(name + ": " + bad)], isError: true });

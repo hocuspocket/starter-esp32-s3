@@ -6,6 +6,9 @@
      node tools/clip-check.js */
 "use strict";
 const assert = require("assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const clip = require("./clip.js");
 
 /* ===== A GIF reader: enough for what clip.js writes, and strict about the rest ===== */
@@ -99,6 +102,19 @@ for (const name of ["16x9-gif", "9x16-gif"]) {
   }
 }
 
-// 3. The run sampled the ticks the video and the GIF need, and no others.
+// 3. The posters: the same PNG bytes from the same tape, at every layout that has one.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clip-check-"));
+  try {
+    for (const name of ["16x9", "9x16", "card"]) {
+      const a = path.join(dir, name + "-a.png"), b = path.join(dir, name + "-b.png");
+      clip.poster(clip.LAYOUTS[name], run, 330, a);
+      clip.poster(clip.LAYOUTS[name], clip.play(id, 330, 1), 330, b);
+      assert(fs.readFileSync(a).equals(fs.readFileSync(b)), name + ": the same poster bytes from the same tape");
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+// 4. The run sampled the ticks the video and the GIF need, and no others.
 assert.deepStrictEqual([...run.frames.keys()].filter((t) => (t - run.from) % 2 && (t - run.from) % 3), [], "only ticks the clips use");
-console.log("clip-check: " + id + ", GIFs read back and every game pixel matched, at 16:9 and 9:16; LZW round trips; the same bytes twice");
+console.log("clip-check: " + id + ", GIFs read back and every game pixel matched, at 16:9 and 9:16; LZW round trips; the same GIF and poster bytes twice");
