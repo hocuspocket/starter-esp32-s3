@@ -84,8 +84,8 @@ function repo(name, files) {
   // Only publish.yml may call the publisher at a release tag, and only the publisher, and only at v<n>.
   const caller = (u) => step("      - uses: " + u);
   assert(check(caller("hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@v0"), optionsFor("test.yml")).some((p) => /not pinned/.test(p)), "the tag outside publish.yml");
-  assert.deepStrictEqual(check(caller("hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@v0"), optionsFor("publish.yml")), [], "the fork's caller");
-  for (const u of ["hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@main", "hocuspocket/starter-esp32-s3/.github/workflows/build.yml@v0", "someone/starter-esp32-s3/.github/workflows/pages.yml@v0"]) {
+  for (const tag of ["v0", "v0.2.0"]) assert.deepStrictEqual(check(caller("hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@" + tag), optionsFor("publish.yml")), [], "the fork's caller at " + tag);
+  for (const u of ["hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@main", "hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@v0.2.0-x", "hocuspocket/starter-esp32-s3/.github/workflows/build.yml@v0", "someone/starter-esp32-s3/.github/workflows/pages.yml@v0"]) {
     assert(check(caller(u), optionsFor("publish.yml")).some((p) => /not pinned/.test(p)), u);
   }
 

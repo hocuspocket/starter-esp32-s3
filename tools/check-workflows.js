@@ -35,7 +35,7 @@ const ALLOWED = ["actions/checkout", "actions/setup-node", "actions/upload-artif
 const ELSEWHERE = ["actions/upload-pages-artifact", "actions/deploy-pages", "googleapis/release-please-action", "dependabot/fetch-metadata"];
 /* publish.yml is the caller every fork carries. It names the organisation's publisher at a release tag, as a
    fork cannot know a commit before the first release; releases are immutable (plan 1.3). Only there. */
-const CALLER = /^hocuspocket\/starter-esp32-s3\/\.github\/workflows\/pages\.yml@v\d+$/;
+const CALLER = /^hocuspocket\/starter-esp32-s3\/\.github\/workflows\/pages\.yml@v\d+(\.\d+){0,2}$/;
 const PINNED = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(\/[A-Za-z0-9_./-]+)?@([0-9a-f]{40}|[0-9a-f]{64})$/;
 
 function check(text, opts) {
