@@ -88,4 +88,16 @@ const version = /^CONFIG_APP_PROJECT_VER="([^"]*)"$/m.exec(fs.readFileSync(path.
 assert.match(fs.readFileSync(path.join(ROOT, "firmware", "sdkconfig.defaults"), "utf8"), /^CONFIG_APP_PROJECT_VER_FROM_CONFIG=y$/m, "the image's version comes from the config, not git");
 assert(version && version[1] === require(path.join(ROOT, "package.json")).version, "the image's version is package.json's");
 
-console.log("firmware-check: boards refused before anything runs; the verified build's flags (games, strict, data, no replay); the merged image; board and port as arguments only; reproducible builds asked of every board, with the version pinned");
+// 7. The build image (.devcontainer/Dockerfile) and the verified build use the same ESP-IDF and the same Node.
+const dockerfile = fs.readFileSync(path.join(ROOT, ".devcontainer", "Dockerfile"), "utf8");
+const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
+const from = /^FROM docker\.io\/(espressif\/idf:[^@\s]+@sha256:[0-9a-f]{64})$/m.exec(dockerfile);
+assert(from, "the image starts from ESP-IDF by digest");
+assert.match(workflow, new RegExp("^\\s*container: " + from[1].replace(/[.]/g, "\\.") + "$", "m"), "build.yml's container is the image's ESP-IDF");
+const node = /^ARG NODE_VERSION=(\S+)$/m.exec(dockerfile);
+const nodes = workflow.match(/^\s*node-version: (\S+)$/gm).map((l) => l.split(": ")[1]);
+assert(node && nodes.length && nodes.every((v) => v === node[1]), "every setup-node in build.yml is the image's Node " + (node && node[1]));
+assert.match(dockerfile, /^ARG NODE_SHA256_AMD64=[0-9a-f]{64}$/m);
+assert.match(dockerfile, /sha256sum -c -/, "the Node download is checked");
+
+console.log("firmware-check: boards refused before anything runs; the verified build's flags (games, strict, data, no replay); the merged image; board and port as arguments only; reproducible builds asked of every board, with the version pinned; the build image's ESP-IDF and Node are build.yml's");

@@ -52,6 +52,29 @@ elsewhere, set `IDF_PATH` to that folder. The first build also fetches three
 Espressif components (`led_strip`, `esp_lcd_ili9341`, `esp_codec_dev`), so it
 needs the network once.
 
+### Or the build image, with nothing to install
+
+`.devcontainer/` holds the project's build image: ESP-IDF 6.0.2 pinned by
+digest, Node 22.23.2 checked against nodejs.org's published SHA-256, the
+packages in `package-lock.json`, and the Espressif components at the versions
+and hashes in `firmware/dependencies.lock`. VS Code, GitHub Codespaces and
+other dev-container tools open the repository in it directly. By hand, with
+Docker or Podman:
+
+```
+podman build -f .devcontainer/Dockerfile -t hocuspocket-build .
+podman run --rm --network=none -v "$PWD":/work -w /work hocuspocket-build \
+  bash -c 'cmp package-lock.json /opt/hocus/package-lock.json && node tools/firmware.js --board es3n28p --no-check'
+```
+
+The `cmp` refuses a checkout whose lockfile is not the one the image was built
+from; rebuild the image after changing either lock file. With the network off,
+the build fetches nothing, and it makes the same bytes as a local ESP-IDF
+install: on 2026-12-03 both boards' merged images had the same SHA-256 from
+the image and from `~/esp/esp-idf` (es3n28p `ce3e40ab…`, devkitc `17e8eb5c…`).
+`tools/firmware-check.js` keeps the image's ESP-IDF digest and Node version
+equal to `build.yml`'s.
+
 ## Quick start
 
 From the repository's folder:

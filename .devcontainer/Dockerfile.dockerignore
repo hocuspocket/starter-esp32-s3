@@ -1,0 +1,5 @@
+*
+!package.json
+!package-lock.json
+!firmware/main/idf_component.yml
+!firmware/dependencies.lock

@@ -1,0 +1,8 @@
+{
+  "name": "Hocus Pocket",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "postCreateCommand": "cmp package-lock.json /opt/hocus/package-lock.json || echo 'package-lock.json differs from the image; rebuild the container'"
+}
