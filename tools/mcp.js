@@ -31,7 +31,7 @@ const { spawn } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;            // the rule in tools/carts.js
+const { ID } = require("./carts.js");
 const LIMIT = 20000;                                    // characters of a tool's output kept, from the end
 const id = { type: "string", pattern: ID.source, description: "The game's id: its folder under games/" };
 

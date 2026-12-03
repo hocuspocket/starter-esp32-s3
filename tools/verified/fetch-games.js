@@ -16,7 +16,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const { ID } = require("../carts.js");
 const FILES = ["game.js", "cart.json"];
 const MAX = 1 << 20;
 

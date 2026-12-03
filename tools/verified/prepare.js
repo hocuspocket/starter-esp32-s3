@@ -10,7 +10,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const { ID } = require("../carts.js");
 const FILES = ["assets.js", "game.js", "cart.json"];
 
 function arg(name) { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : null; }

@@ -182,4 +182,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { ROOT: ROOT, list: list, config: config, all: all, outputs: outputs, prefixOf: prefixOf, strictPrefixOf: strictPrefixOf, manifest: manifest };
+module.exports = { ROOT: ROOT, ID: ID, list: list, config: config, all: all, outputs: outputs, prefixOf: prefixOf, strictPrefixOf: strictPrefixOf, manifest: manifest };
