@@ -5,6 +5,7 @@
      node tools/replay.js <id>            both against games/<id>/golden.json
      node tools/replay.js --all           every game listed in hocus.json (npm test)
      node tools/replay.js <id> --write    bless the golden from the JavaScript run, then check the C
+     node tools/replay.js <id> --c=DIR    the C in DIR instead of firmware/cartridges/<id>/
 
    The tape is games/<id>/tape.json: { ticks, sample, drawEvery, query, tape }.
    tape holds one number per tick: the buttons held in bits 0 to 9 and the
@@ -32,6 +33,7 @@ const ROOT = path.resolve(__dirname, "..");
 const CON = path.join(ROOT, "firmware", "console");
 const argv = process.argv.slice(2);
 const WRITE = argv.includes("--write");
+const C_FROM = (argv.find((a) => a.startsWith("--c=")) || "").slice(4);   // replay the C in this folder instead
 if (argv.includes("--all")) {
   /* one run per game, each in its own process, so one game's failure does not hide the next */
   let failed = 0;
@@ -39,7 +41,7 @@ if (argv.includes("--all")) {
   process.exit(failed ? 1 : 0);
 }
 const id = argv.filter((a) => !a.startsWith("--"))[0];
-if (!id) { console.error("usage: node tools/replay.js <cartridge id> [--write] | --all"); process.exit(2); }
+if (!id) { console.error("usage: node tools/replay.js <cartridge id> [--write] [--c=DIR] | --all"); process.exit(2); }
 let cfg;
 try { cfg = carts.config(id); } catch (e) { console.error("replay: " + e.message); process.exit(2); }
 const tapePath = path.join(ROOT, cfg.tape);
@@ -98,7 +100,7 @@ function coverJS(tick) {
 /* ---------- the C, through the generic harness ---------- */
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "replay-" + id + "-"));
 function buildC(check) {
-  const dir = path.join(ROOT, cfg.out);
+  const dir = C_FROM ? path.resolve(C_FROM) : path.join(ROOT, cfg.out);
   const header = fs.readFileSync(path.join(dir, cfg.header), "utf8");
   const stats = /\bint (\w+_stats)\(/.exec(header);
   const src = [path.join(ROOT, "tools", "jsc", "host", "replay_main.c"), path.join(dir, cfg.game)]

@@ -7,6 +7,7 @@
      npm run jsc -- --check-all             compile every listed cartridge, write nothing (npm test); C that is
                                             behind its game.js is a warning, as the games are web first
      npm run jsc -- --check-all --strict    the same, failing on C that is behind
+     npm run jsc -- scarf-trick --strict-settings   with strict settings (tools/carts.js)
 
    A cartridge's settings follow from its id (tools/carts.js); "build" in its
    games/<id>/cart.json overrides them. What the compiler accepts, and what it
@@ -23,8 +24,8 @@ const ROOT = path.resolve(__dirname, "..", "..");
 function compile(id, opts) {
   /* a path to a .json is a config in the compiler's own shape (its test fixture); anything else is a game's id */
   let cfg;
-  if (id.endsWith(".json")) cfg = JSON.parse(fs.readFileSync(path.resolve(id), "utf8"));
-  else { try { cfg = carts.config(id); } catch (e) { throw new CompileError(e.message); } }
+  if (id.endsWith(".json") && !opts.strictSettings) cfg = JSON.parse(fs.readFileSync(path.resolve(id), "utf8"));
+  else { try { cfg = carts.config(id, { strict: !!opts.strictSettings }); } catch (e) { throw new CompileError(e.message); } }
   id = cfg.id;
   const model = assets.load(ROOT, cfg);
   const src = fs.readFileSync(path.join(ROOT, cfg.source), "utf8");
@@ -54,7 +55,7 @@ function compile(id, opts) {
 
 if (require.main === module) {
   const argv = process.argv.slice(2);
-  const opts = { check: argv.indexOf("--check") >= 0 || argv.indexOf("--check-all") >= 0, strict: argv.indexOf("--strict") >= 0 };
+  const opts = { check: argv.indexOf("--check") >= 0 || argv.indexOf("--check-all") >= 0, strict: argv.indexOf("--strict") >= 0, strictSettings: argv.indexOf("--strict-settings") >= 0 };
   const oi = argv.indexOf("--out");
   if (oi >= 0) opts.out = argv[oi + 1];
   let ids = argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--out");

@@ -44,6 +44,20 @@ Every setting follows from the cartridge's id; `tools/carts.js` works them out. 
 | `verify` | the command that holds this cartridge's C to its golden replay, run by `npm run firmware` |
 | `bigArray` | typed arrays of this many bytes or more go to big memory (PSRAM); 4096 by default |
 
+A `capacity` below the number of elements the array starts with is refused.
+
+**Strict settings** are for building a game whose author is not trusted, as the catalogue's verified build does (`npm run jsc -- <id> --strict-settings`, `npm run carts -- --check --strict`). Every name and path comes from the id. The prefix is the whole id with two underscores (`scarf_trick__`), so no two games can share one. From `build` only these keys are taken, and anything else is refused by name:
+
+| key | allowed |
+|---|---|
+| `capacity` | array names to whole numbers from 1 to 65536 |
+| `defaultCapacity` | 1 to 4096 |
+| `bigArray` | 64 to 1048576 |
+| `objectRing` | 1 to 1024 |
+| `screenSurface` | true or false |
+
+`tools/strict-check.js` holds this to account in `npm test`, and builds and replays both sample games in strict mode.
+
 ## How JavaScript becomes C
 
 - **One instance.** Module consts and `create`'s locals become file-scope statics, `create`'s body becomes `init()` (rerun at every launch), and module code runs once in `jsc_module_init()`. A function nested in another is lifted beside it, and the locals it captures become statics named `<owner>__<name>`.

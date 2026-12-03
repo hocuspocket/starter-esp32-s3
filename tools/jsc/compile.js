@@ -764,7 +764,11 @@ class Compiler {
   }
   /* how many elements a growable array can hold: its literal plus every push, in loops of a fixed count */
   capacityOf(D, initial, ctx) {
-    if (this.cfg.capacity && this.cfg.capacity[D.name] !== undefined) return this.cfg.capacity[D.name];
+    if (this.cfg.capacity && Object.hasOwn(this.cfg.capacity, D.name)) {
+      const set = this.cfg.capacity[D.name];
+      if (set < initial) throw new CompileError("build.capacity." + D.name + " in games/" + this.cfg.id + "/cart.json is " + set + ", and the array starts with " + initial + " elements");
+      return set;
+    }
     let cap = initial;
     let unknown = null;
     walk(this.moduleFn, (n) => {
