@@ -4,6 +4,7 @@
      npm run carts               write the lists the builds read
      npm run carts -- --check    fail if they are behind hocus.json (npm test)
      npm run carts -- --strict   the same, with every game's settings strict (below)
+     npm run carts -- --games a,b    the lists for these games instead of hocus.json's (the verified build)
 
    hocus.json names the games: "carts": ["scarf-trick", ...]. Each is one folder,
    games/<id>/, holding cart.json, assets.js, game.js, tape.json and golden.json.
@@ -117,7 +118,8 @@ function config(id, opts) {
   Object.keys(build).forEach((k) => { cfg[k] = build[k]; });
   return cfg;
 }
-function all(opts) { return list().map((id) => config(id, opts)); }
+/* every game's config; opts.ids, when given, is the list instead of hocus.json's */
+function all(opts) { return ((opts && opts.ids) || list()).map((id) => config(id, opts)); }
 
 /* The three lists, as text. */
 function outputs(opts) {
@@ -162,8 +164,12 @@ function outputs(opts) {
 
 if (require.main === module) {
   const check = process.argv.indexOf("--check") >= 0, strict = process.argv.indexOf("--strict") >= 0;
+  const gi = process.argv.indexOf("--games");
   let out, ids;
-  try { ids = list(); out = outputs({ strict: strict }); }
+  try {
+    ids = gi >= 0 ? String(process.argv[gi + 1] || "").split(",").filter(Boolean) : list();
+    out = outputs({ strict: strict, ids: gi >= 0 ? ids : undefined });
+  }
   catch (e) { console.error("carts: " + e.message); process.exit(1); }
   if (!ids.length) { console.error("carts: hocus.json lists no game under \"carts\""); process.exit(1); }
   const behind = Object.keys(out).filter((f) => !fs.existsSync(path.join(ROOT, f)) || fs.readFileSync(path.join(ROOT, f), "utf8") !== out[f]);

@@ -101,6 +101,13 @@ A successful run ends like this:
 | `--flash <port>` | Flash the board after building. Close the serial pad or any monitor first: only one program can hold the port. |
 | `--music` | Also convert the music to the console's format, in `firmware/sdcard/` (needs ffmpeg). |
 | `--no-check` | Skip the comparison with the goldens. Faster, but you lose the guarantee. |
+| `--games a,b` | Build these games, in this order, instead of the list in `hocus.json`. |
+| `--strict-settings` | Every game's settings strict: names, paths and the C prefix from the id, and only the tuning keys from `build` (`tools/jsc/README.md`). |
+| `--data <dir>` | Compile each game from `<dir>/<id>.json`, its game data (`node tools/jsc/data.js <id>`), running nothing of the game's. |
+
+The last three are for the catalogue's verified build, which builds games whose authors it does not trust.
+
+Every build also writes `firmware/build-<board>/hocuspocket-merged.bin`: the bootloader, the partition table and the app in one file, written to flash at offset 0, and prints its SHA-256. The build is reproducible: `CONFIG_APP_REPRODUCIBLE_BUILD` takes the date, time and paths out of the image, and the version is `CONFIG_APP_PROJECT_VER`, kept equal to `package.json`'s, rather than `git describe`. Two builds of the same tree, one in a git checkout and one in a plain copy at another path, gave the same merged image on 2026-12-03. A board's `sdkconfig.<board>` from an older build keeps its old settings, because ESP-IDF reads the defaults only for options a sdkconfig does not set yet: delete it once to pick these up.
 
 Its four steps, which you can also run one at a time:
 

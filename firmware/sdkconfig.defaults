@@ -24,3 +24,11 @@ CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 # Long file names on the SD card: the music is in folders named after the cartridges.
 CONFIG_FATFS_LFN_HEAP=y
 CONFIG_FATFS_MAX_LFN=255
+# No build date, time or path in the image, so the same inputs give the same bytes
+# (the verified build compares a rebuild with the attested image).
+CONFIG_APP_REPRODUCIBLE_BUILD=y
+# The version in the image is this, not `git describe`, which differs between a
+# checkout and a copy and with uncommitted changes. It is package.json's version
+# (tools/firmware-check.js holds the two equal).
+CONFIG_APP_PROJECT_VER_FROM_CONFIG=y
+CONFIG_APP_PROJECT_VER="0.1.0"
