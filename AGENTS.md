@@ -33,6 +33,7 @@ npx playwright install chromium      once, for the browser test
 npm run carts                        after changing hocus.json
 npm run jsc -- <id>                  compile a game to C. After every change to it
 node tools/shot.js <id>              pictures of the game, in shots/. Look at them
+node tools/clip.js <id>              a video, a GIF and posters for a post, in clips/
 node tools/tape.js <id> "<script>"   record button presses from a script
 node tools/tape.js <id> --bot        or from the game's own player, games/<id>/bot.js
 node tools/replay.js <id> --write    bless the recording, and hold the C to the JavaScript

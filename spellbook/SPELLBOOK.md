@@ -51,6 +51,7 @@ The player leaves a game with the console's Home (Escape in the browser, Start w
 | `LICENSE`, `NOTICE`, `LICENSES/`, `TRADEMARKS.md`, `CONTRIBUTING.md` | the licences, the rule for the name, and how a change is sent | leave alone |
 | `games/scarf-trick/`, `games/curtain-call/` | two complete games. Read them. An AI agent wrote Curtain Call from this document alone, as a test of it | leave alone unless asked |
 | `shots/` | pictures from `tools/shot.js`. Git ignores the folder | look at them |
+| `clips/` | videos, GIFs and posters from `tools/clip.js`. Git ignores the folder | post them |
 
 So a new game is three files you write (four with a player) and three you change by hand: `hocus.json`, `CREDITS.md` and `README.md`. Everything else that changes is written by a tool.
 
@@ -610,6 +611,8 @@ node tools/shot.js my-game --cover          the menu card
 ```
 
 The pictures are PNG files in `shots/`, the screen at twice its size. Open them and check what a player would: is the text inside the screen and readable, are the sprites the right way up and the right colour, is anything drawn over something it should be under, does the title screen say how to start, does the end screen show the score. Check the numbers as well. The tests hold the C to the JavaScript, so a sum that is wrong in both passes every one of them: the agent that wrote Curtain Call worked out a brick's row wrongly, every test passed, and it found the mistake only by reading the score off a picture. Before there is a tape, the frames are of a game nobody is touching, which is the right way to see the title screen.
+
+To show the game to people, `node tools/clip.js my-game` plays the tape and writes what a post needs to `clips/`: a video and a GIF in landscape (16:9) and portrait (9:16), a poster for each, and a 1200 by 630 card for link previews. Each opens with a title card made from `cart.json`, so fill in `title`, `made_with` and `by` first. `--from` and `--seconds` choose the part of the tape, `--poster` the poster's tick, and `--no-video` skips the videos, which need ffmpeg. The same tape gives the same files every time.
 
 ## 13. Recipes
 
