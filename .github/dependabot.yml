@@ -1,0 +1,31 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    # Groups share the ecosystem schedule. Keep build dependencies monthly.
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      test-and-lint:
+        applies-to: version-updates
+        patterns:
+          - playwright
+      build-dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - playwright
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      build-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"

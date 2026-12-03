@@ -97,6 +97,7 @@ assert.match(workflow, new RegExp("^\\s*container: " + from[1].replace(/[.]/g, "
 const node = /^ARG NODE_VERSION=(\S+)$/m.exec(dockerfile);
 const nodes = workflow.match(/^\s*node-version: (\S+)$/gm).map((l) => l.split(": ")[1]);
 assert(node && nodes.length && nodes.every((v) => v === node[1]), "every setup-node in build.yml is the image's Node " + (node && node[1]));
+assert.strictEqual(fs.readFileSync(path.join(ROOT, ".devcontainer", ".nvmrc"), "utf8").trim(), node[1], ".nvmrc, which the other workflows read, is the image's Node");
 assert.match(dockerfile, /^ARG NODE_SHA256_AMD64=[0-9a-f]{64}$/m);
 assert.match(dockerfile, /sha256sum -c -/, "the Node download is checked");
 

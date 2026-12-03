@@ -17,10 +17,15 @@ A Hocus Pocket starter is a repository for one platform that a person forks to m
 | `hardware/` | people | models to print, wiring, the parts list. Optional. If the folder exists, its `README.md` lists what is in it |
 | `hocus.json` | tools and the portal | what the repository holds (below) |
 | `index.html` | players | the page that plays the games in a browser |
+| `fonts/` | the page | local WOFF2 typefaces, with their sources and conversion in `fonts/README.md` |
 | `CREDITS.md` | everyone | who and what made it, models included |
 | `LICENSE`, `NOTICE` | everyone | the licence of the console's code, and the notice that goes with it. A fork keeps both |
 | `LICENSES/` | everyone | the texts of the other licences used in the repository, each under its short name |
 | `package.json` | tools | `npm test` is the one command that proves the repository |
+| `tools/build-site.js`, `docs/PUBLISHING.md` | publishers | build the playable site and board manifests, and explain the fork settings |
+| `.github/workflows/pages.yml`, `publish.yml`, `firmware.yml`, `build.yml`, `build-image.yml` | automation | the reusable publisher and its caller, the upstream firmware release, the verified build the catalogue trusts, and the build image |
+| `release-please-config.json`, `.release-please-manifest.json` | releases | version rules and the last released version |
+| `_site/` | generated | the default Pages output, with a generated ignore file; never commit it |
 
 ## Community files
 
@@ -29,6 +34,16 @@ Starters carry `SECURITY.md`, `CODE_OF_CONDUCT.md`, `MAINTAINERS`, `.github/CODE
 These files are optional in a fork. A fork may use its own maintainers and reporting routes. It does not need the organisation's `CODEOWNERS` to pass the layout check. Optional community paths, when present, must be files. Issue forms live in `.github/ISSUE_TEMPLATE/`.
 
 The platform's own code has no fixed place, because platforms differ. In this starter it is `firmware/` and `runtime/`.
+
+## Automation files
+
+`.github/workflows/` holds GitHub Actions workflows. `.github/dependabot.yml`
+sets dependency update rules. `.devcontainer/` holds the build image, which is also
+the development container, and `.devcontainer/.nvmrc`, the Node version shared
+with CI. These paths are
+optional in a fork. When present, the two folders must be directories and the
+configuration paths must be files. A fork that keeps `test.yml` must also keep
+its Node version file.
 
 ## A game is one folder
 
@@ -86,6 +101,7 @@ Anything else in the folder is ignored by the builds.
 | `console_spec` | the console spec its runtime implements (`docs/CONSOLE-SPEC.md`) |
 | `starter_version` | the version of the starter this repository is, or was forked from |
 | `carts` | the games, in menu order |
+| `console_digest` | the lowercase SHA-256 recorded by `node tools/console-digest.js --write`, as defined below |
 
 ## Adding a game edits nothing else
 
@@ -98,6 +114,50 @@ A new game is a new folder and one more id in `carts`. `npm run carts` then writ
 | `firmware/cartridges/cart_list.cmake` | the firmware's build, for its source files |
 
 So a fork that only adds games changes nothing outside `games/`, `firmware/cartridges/`, `hocus.json`, `README.md` and `CREDITS.md`. Two things follow. A fork can take a newer starter without conflicts. And a check can tell a game from a change to the console by looking at which files differ.
+
+## The console digest
+
+`node tools/console-digest.js` prints one lowercase SHA-256. `--list` prints the paths that count, one per line. `--write` records the digest in `hocus.json`. `--check` compares the recorded value with the current digest and exits 1 if it is missing or stale. `npm test` runs the digest's fixture tests and `--check`. The digest names the console as built and shipped. A game addition, release label or test-tool update does not need a refresh. A console change does: track any new files first, then run `node tools/console-digest.js --write` and commit the result with the change.
+
+The file list comes from `git ls-files --stage -z` at the repository root. Untracked files, including ignored build output, never count. A tracked file still counts if an ignore rule later matches it. Every tracked file counts except these exact paths and directory prefixes:
+
+| Excluded | Why |
+|---|---|
+| `games/` | source games, assets, tapes, goldens and the generated `games/cart-list.js` |
+| `firmware/cartridges/` | compiled games and both generated `cart_list.h` and `cart_list.cmake` |
+| `shots/` | game pictures, even if a fork tracks them |
+| root `README.md` and `CREDITS.md` | adding a game edits both. Their whole contents are excluded, since game descriptions and credits have no fixed line format |
+| root `CHANGELOG.md` and `.release-please-manifest.json` | release notes and version records describe a release without changing the console |
+
+All other paths count, including `.github/`, `.gitignore`, `package-lock.json`, the tools, fonts, licences, hardware and documentation. Excluding the README and credits means the digest makes no claim about either file. The catalogue must read those and the games separately. It must compute the digest with a trusted copy of this tool and compare with a released starter; a fork's own claimed value is not evidence.
+
+For `hocus.json`, parse its UTF-8 JSON object and remove the top-level keys `console_digest`, `carts` and `starter_version`. Hash the UTF-8 bytes of `JSON.stringify` of the remaining object, with no indentation or final newline. Key order follows JavaScript's JSON rules; it is not sorted. Changes to any other key count. Formatting and line endings in this JSON file do not count because it is re-serialised.
+
+For `package.json`, remove the root `version` and the test-tool entries in `dependencies`, `devDependencies`, `optionalDependencies` and `peerDependencies`. The list is `TEST_TOOL_PACKAGES` in `tools/console-digest.js`, currently just `playwright`. A test checks that the list agrees with Dependabot's `test-and-lint` patterns and the dependency name in its auto-merge guard. Scripts and every other field still count. Acorn stays in `dependencies`: the compiler uses it to build games. Test tools must stay in `devDependencies`, outside the firmware and site build installs. The agreement test checks this split and the build jobs.
+
+For `package-lock.json`, remove its root `version`. Use the root package entry to find dependencies, then remove that whole entry (`packages[""]`): it mirrors the already hashed `package.json`. npm can add mirrored fields such as `license` when rewriting a lockfile. `npm ci` rejects mismatched dependency requirements. Walk the lockfile's `packages` graph from each root dependency, following those four dependency fields and link targets. Resolve package names from the declaring package through its parent directories. Remove a package entry only if a test tool reaches it and no other root dependency does. This removes Playwright's own dependencies, including optional packages present in the lockfile. Shared packages, entries unreachable from either group and all other lockfile fields stay in. The `dev` flag alone never excludes a package.
+
+Hash both package files as canonical UTF-8 JSON after those removals. Sort object keys recursively with JavaScript's default string sort, keep array order, encode keys and primitive values with `JSON.stringify`, and join them with JSON punctuation. Add no spaces or final newline. Key order, spacing and line endings alone then make no difference. A build dependency, script or other retained value still changes the digest.
+
+For every other included file, hash its working-tree bytes unchanged. Line endings are not normalised, so LF and CRLF produce different digests. Use a checkout that preserves the released bytes. Sort paths by their raw bytes, not by locale or Git's display quoting. For each path, append these fields to a manifest, without headings or separators between records:
+
+```
+path bytes NUL lowercase file SHA-256 in ASCII NUL executable flag in ASCII
+```
+
+The flag is one byte: `1` for Git index mode `100755`, or `0` for `100644`. It comes from the index so filesystem permission behaviour does not change the result. Stage a mode change before refreshing. The console digest is the SHA-256 of that complete manifest. Empty manifests use SHA-256 of zero bytes. The machine format handles spaces, newlines and non-ASCII path bytes; `--list` is a human display, not the manifest.
+
+An included missing file, unmerged index entry, symlink or submodule fails instead of giving a digest. A regular indexed file replaced by a symlink also fails. This avoids following paths outside the checkout or silently omitting a subtree. Excluded game paths are not inspected.
+
+Git documentation checked on 2026-12-01: [git-ls-files](https://git-scm.com/docs/git-ls-files) says `--stage` shows "mode bits, object name and stage number". Its `-z` option uses NUL termination and leaves paths unquoted. These are the fields and path bytes this tool reads.
+
+npm documentation checked on 2026-12-01: [package-lock.json](https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json/) says `packages` "maps package locations to an object containing the information about that package". It documents the empty root key, dependency fields and link targets used here. [Node's module documentation](https://nodejs.org/api/modules.html#loading-from-node_modules-folders), checked on the same date, says resolution moves to the parent directory "until the root of the file system is reached".
+
+## Browser fonts
+
+`index.html` loads Archivo Black 400, IBM Plex Mono 400 and 600, and IBM Plex Sans 400, 500 and 600 from `fonts/`. No font stylesheet or file comes from another origin. `tools/smoke.js` opens the page from disk and fails on any request outside this checkout, naming its URL. It blocks outside requests, including WebSockets, and has no font exception.
+
+The page's prose uses Latin text. Its arrows and other symbols keep the original font fallback through the same Latin Unicode range in each `@font-face`. The files keep the upstream glyphs and metrics; `fonts/README.md` records the pinned sources, licences and conversion. The font licences are separate from the console and document licences.
 
 ## Made with AI, and saying so
 

@@ -14,6 +14,11 @@
 #include "hal_sd.h"
 #include "hal_audio.h"
 #include "hal_mcp.h"
+#if CONFIG_HOCUS_TAPE
+#include "freertos/queue.h"
+static QueueHandle_t tape_queue;
+int hal_input_tape_byte(char *ch) { return xQueueReceive(tape_queue, ch, 0) == pdTRUE; }
+#endif
 
 #if HOCUS_GPIO_BUTTONS
 /* A pin of -1 is a button the board has not wired (D on the DevKitC). */
@@ -44,12 +49,22 @@ static volatile uint8_t serial_home, serial_mute, serial_shot;
 
 static void serial_pad_task(void *arg)
 {
+#if CONFIG_HOCUS_TAPE
+    int tape_line = 0;
+#endif
     char line[8];
     static char cmd[160];
     int n = -1, c = -1;                          /* -1: waiting for a tilde, or for a '!' */
     for (;;) {
         char ch;
         if (usb_serial_jtag_read_bytes(&ch, 1, pdMS_TO_TICKS(100)) != 1) continue;
+#if CONFIG_HOCUS_TAPE
+        if (tape_line || (ch == '@' && c < 0 && n < 0)) {
+            tape_line = ch != '\n' && ch != '\r';
+            xQueueSend(tape_queue, &ch, portMAX_DELAY);
+            continue;
+        }
+#endif
         if (c >= 0) {
             if (ch == '\n' || ch == '\r') {
                 cmd[c] = 0; c = -1;
@@ -112,6 +127,10 @@ void hal_input_serial_init(void)
 
 void hal_input_init(void)
 {
+#if CONFIG_HOCUS_TAPE
+    tape_queue = xQueueCreate(256, sizeof(char));
+    configASSERT(tape_queue);
+#endif
     xTaskCreatePinnedToCore(serial_pad_task, "serialpad", 6144, NULL, 2, NULL, 0);
     uint64_t mask = 0;
 #if HOCUS_GPIO_BUTTONS

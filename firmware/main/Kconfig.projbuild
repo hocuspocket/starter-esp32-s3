@@ -128,6 +128,14 @@ menu "Hocus Pocket console"
             second awake, so a shorter wait finds a charger sooner and costs
             more of the battery.
 
+    config HOCUS_TAPE
+        bool "Development serial tape mode"
+        default n
+        help
+            Deterministic serial replay and still frames for tools/hil.sh.
+            Ignores live input, mutes audio and keeps saves in RAM during a
+            replay. Leave off in release builds.
+
     config HOCUS_TEST_CART
         bool "The console test in slot 01"
         default n

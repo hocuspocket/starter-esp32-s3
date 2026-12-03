@@ -287,7 +287,58 @@ applies the tape's held bits and take bits the way the shim's replay input
 does (every pending press ages a tick, then a take bit arms its button for
 8 ticks), runs `update` and `draw`, and hashes the framebuffer and the
 `digest` with the generator's state, as `HOCUS.run` does. `con_dev_set` is
-for harnesses; the firmware never calls it.
+for harnesses and the development tape mode; release firmware never calls it.
+
+### Development serial tape mode
+
+`CONFIG_HOCUS_TAPE` is a single build flag, off by default. The release
+build omits `console/tape.c` and the serial queue and loop branches. The
+host compiles the same parser and stepping code. `node tools/hil/test.js`
+feeds serial bytes through it and checks both sample games against their
+existing goldens. This quick check is part of `npm test`.
+
+Commands are ASCII lines starting with `@`, ending in LF or CRLF. Send one
+command, then wait for its reply before sending another. Replies start with
+`TAPE`; other boot or driver log lines may be ignored. There is no automatic
+retry of a tick. On a timeout, restart the session from `begin`. The buffer
+holds 239 characters after `@`. An overlong line or non-printing byte gives
+`TAPE ERR line` at its terminator and runs no command.
+
+| Command | Reply and effect |
+|---|---|
+| `@hello` | `TAPE READY 1`, protocol version, no state change. Safe to retry during boot. |
+| `@begin id sample drawEvery query` | `TAPE BEGIN id 0`. Select a compiled game with a digest, clear input and the save blob, reset the console, sound and rolls, set dev arguments, initialise and draw its title. `sample` is positive decimal, `drawEvery` is 0 or 1. `query` is one ASCII token of at most 127 characters, or `-` for empty. |
+| `@tick n value` | `TAPE ACK n+1` after exactly one update. `n` is the zero-based next tick in decimal. `value` is hexadecimal: held bits 0 to 9, explicit press bits 16 to 25. All other bits must be zero. Duplicate or skipped sequence numbers give `TAPE ERR tick` without advancing. |
+| `@hash count` | `TAPE HASH count frame pixRoll stateRoll`, unsigned decimal values. `count` must equal the number of accepted ticks. The frame is the last scheduled draw, which may precede the last tick when `drawEvery` is 0. No tick or draw happens here. |
+| `@shot` | The existing `SHOT BEGIN`, RGB565 palette, base64 index bytes and `SHOT END` format, then `TAPE SHOT`. No tick or draw. The existing serial pad shot bit (`~4000`, released with `~0000`) also captures this frozen frame. |
+| `@menu` | `TAPE MENU 141`. Reset the shell with the compiled slots, step its boot to tick 141 and freeze the post-boot menu. Hardware notes, the sleep hint and battery overlays are omitted for this reference frame. Game stepping is disabled until `begin`. |
+| `@end` | `TAPE END`. Discard replay saves, turn dev arguments off, restore the prior mute setting and restart the ordinary shell at boot. Resetting the board also ends the mode. |
+
+Other invalid commands give `TAPE ERR command`; missing games give
+`TAPE ERR game`. Invalid begin fields, hash counts and ticks outside a game
+are rejected without changing the session. There is no disconnect timeout:
+a board left in tape mode stays frozen until `end` or reset.
+
+The console task alone feeds the parser, updates the game and draws. The
+serial task passes bytes through a bounded queue. While active, no wall
+clock tick, physical button, home chord, idle sleep, overlay or NVS write
+reaches the replay. Audio is muted, though its tick schedule still advances.
+The ordinary shell can flush an existing pending save before entry. A replay
+starts with an empty RAM save and never reads or changes the stored one.
+
+The current `tape.json` format is an expanded array of one value per tick,
+as `tools/tape.js` writes and `tools/replay.js` reads. The bench sends individual
+ticks, so run lengths would have to be expanded by a future tape reader.
+For tick `n`, feed input, update, increment `con.tick`, call `snd_tick`, then
+draw if `drawEvery` is 1 or `n % sample` is zero. Hash all 76,800 palette
+indices with FNV-1a, seed `0x811c9dc5`, multiplier `0x01000193`. Roll each
+frame hash into `pixRoll` as four bytes, least significant first, with the
+same FNV step. Hash each signed digest word as its four bytes, append the
+RNG state, and roll that into `stateRoll`. Both rolls start at the same seed.
+This is `tools/jsc/host/replay_main.c` and the golden's `pixRoll` and
+`stateRoll`. The initial title draw and picture requests do not enter a roll.
+A roll checks indices, not colours: the bench also compares the final RGB565
+picture. Title and menu comparisons include every displayed colour byte.
 
 ## Assets
 

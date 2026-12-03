@@ -1,0 +1,174 @@
+name: Firmware release
+on:
+  push:
+    branches:
+      - main
+  release:
+    types:
+      - created
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release-please:
+    name: Cut a version
+    if: github.repository == 'hocuspocket/starter-esp32-s3' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # Create the release and its tag.
+      pull-requests: write # Open and update the release pull request.
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build:
+    name: Build firmware
+    needs: release-please
+    if: >-
+      always() && !cancelled() &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.repository == 'hocuspocket/starter-esp32-s3' &&
+      (github.event_name == 'release' || needs.release-please.outputs.created == 'true')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        board:
+          - es3n28p
+          - devkitc
+    container:
+      image: espressif/idf@sha256:0d8c9773d48a327233f9c1d7c654ff0bcf133ae24503ea2e97a57cfe02b8cb67
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .devcontainer/.nvmrc
+          package-manager-cache: false
+      - run: npm ci --omit=dev --ignore-scripts
+      - name: Build and record every output hash
+        env:
+          BOARD: ${{ matrix.board }}
+        run: |
+          node tools/firmware.js --board "$BOARD"
+          node tools/build-site.js --firmware-only --firmware "firmware/build-$BOARD" --out package
+          mkdir delivery
+          tar -czf "delivery/$BOARD.tar.gz" -C package .
+          cd delivery
+          sha256sum "$BOARD.tar.gz" > "$BOARD.tar.gz.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware-${{ matrix.board }}
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    name: Check the build
+    needs:
+      - release-please
+      - build
+    if: always() && !cancelled() && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha || github.event.release.tag_name || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .devcontainer/.nvmrc
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: firmware-*
+          path: delivery
+          merge-multiple: true
+      - name: Check the exact packages from the build
+        run: |
+          python3 - <<'PYCODE'
+          import hashlib, pathlib, tarfile
+          for board in ('es3n28p', 'devkitc'):
+              archive = pathlib.Path('delivery') / (board + '.tar.gz')
+              expected = hashlib.sha256(archive.read_bytes()).hexdigest() + '  ' + archive.name + '\n'
+              assert archive.with_suffix('.gz.sha256').read_text() == expected, 'archive hash mismatch'
+              with tarfile.open(archive) as tar:
+                  assert all(m.isfile() or m.isdir() for m in tar.getmembers()), 'links are forbidden'
+                  tar.extractall('checked/' + board, filter='data')
+          PYCODE
+          node tools/build-site.js --verify-firmware checked/es3n28p
+          node tools/build-site.js --verify-firmware checked/devkitc
+
+  attest-and-release:
+    name: Attest and release
+    needs:
+      - release-please
+      - build
+      - test
+    if: always() && !cancelled() && github.event_name != 'workflow_dispatch' && needs.build.result == 'success' && needs.test.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Upload the firmware files to the release.
+      id-token: write # Sign the attestation with this run's identity.
+      attestations: write # Store the attestation.
+    steps:
+      # No checkout, package installation, cache or execution of downloaded code.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: firmware-*
+          path: delivery
+          merge-multiple: true
+      - name: Verify the hashes recorded by the build
+        run: |
+          python3 - <<'PYCODE'
+          import hashlib, pathlib
+          for board in ('es3n28p', 'devkitc'):
+              archive = pathlib.Path('delivery') / (board + '.tar.gz')
+              expected = hashlib.sha256(archive.read_bytes()).hexdigest() + '  ' + archive.name + '\n'
+              assert archive.with_suffix('.gz.sha256').read_text() == expected, 'archive hash mismatch'
+              print(board + ': build hash matches')
+          PYCODE
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: github.event_name != 'workflow_dispatch'
+        id: attest
+        with:
+          subject-path: delivery/*.tar.gz
+      - name: Upload assets before publishing the immutable release
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.release-please.outputs.tag || github.event.release.tag_name }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true || {
+            echo '::error::Release must be a draft. Enable immutable releases and let this workflow publish after asset upload.'
+            exit 1
+          }
+          cp "$BUNDLE" delivery/attestation.jsonl
+          gh release upload "$RELEASE_TAG" delivery/es3n28p.tar.gz delivery/es3n28p.tar.gz.sha256 delivery/devkitc.tar.gz delivery/devkitc.tar.gz.sha256 delivery/attestation.jsonl --clobber
+          gh release edit "$RELEASE_TAG" --draft=false

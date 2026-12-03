@@ -13,7 +13,7 @@ const http = require("http");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { check } = require("./check-workflows.js");
+const { check, optionsFor } = require("./check-workflows.js");
 const { digest } = require("./verified/console-digest.js");
 const { fetchGames, blobId } = require("./verified/fetch-games.js");
 const { manifest } = require("./verified/manifest.js");
@@ -70,6 +70,23 @@ function repo(name, files) {
   ]) {
     const problems = check(text);
     assert(problems.some((p) => pattern.test(p)), what + ": " + JSON.stringify(problems));
+  }
+  // An expression with ! or [bot] in it is not a tag or a flow list, and a block of text hides no key.
+  for (const lines of ["      - if: always() && !cancelled()\n        run: echo ok", "      - if: >-\n          github.actor == 'dependabot[bot]' && !cancelled()\n        run: echo ok"]) {
+    assert.deepStrictEqual(check(step(lines)), [], lines);
+  }
+  assert(check(step("      - name: >-\n          a name\n        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830")).some((p) => /a cache action/.test(p)), "a key after a block of text is read");
+  assert(check(step("      - uses: >-\n          actions/cache@v4")).some((p) => /not pinned/.test(p)), "uses as a block of text");
+  // build.yml keeps the narrow list; the other workflows may also deploy Pages, release and read Dependabot's metadata.
+  const pages = step("      - uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128");
+  assert(check(pages, optionsFor("build.yml")).some((p) => /not on the list/.test(p)), "Pages in build.yml");
+  assert.deepStrictEqual(check(pages, optionsFor("pages.yml")), [], "Pages elsewhere");
+  // Only publish.yml may call the publisher at a release tag, and only the publisher, and only at v<n>.
+  const caller = (u) => step("      - uses: " + u);
+  assert(check(caller("hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@v0"), optionsFor("test.yml")).some((p) => /not pinned/.test(p)), "the tag outside publish.yml");
+  assert.deepStrictEqual(check(caller("hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@v0"), optionsFor("publish.yml")), [], "the fork's caller");
+  for (const u of ["hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@main", "hocuspocket/starter-esp32-s3/.github/workflows/build.yml@v0", "someone/starter-esp32-s3/.github/workflows/pages.yml@v0"]) {
+    assert(check(caller(u), optionsFor("publish.yml")).some((p) => /not pinned/.test(p)), u);
   }
 
   // 2. The console digest: the same twice; changed by a console file, tracked or new; not by the games or their C.

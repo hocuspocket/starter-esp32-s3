@@ -32,6 +32,7 @@
 #include "hal_batt.h"
 #include "batt_ui.h"
 #include "snd.h"
+#include "tape.h"
 
 static const char *TAG = "hocus";
 
@@ -137,6 +138,10 @@ static void print_frame(void)
     printf("SHOT END\n");
 }
 
+#if CONFIG_HOCUS_TAPE
+static void tape_reply(const char *line) { printf("%s\n", line); fflush(stdout); }
+#endif
+
 static void on_tick(void *arg)
 {
     ticks_due++;
@@ -166,6 +171,44 @@ static void console_loop(void *arg)
 #endif
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+#if CONFIG_HOCUS_TAPE
+        /* Only this task touches the game. UART bytes arrive through a queue.
+           No timer ticks, live buttons, NVS writes or overlays in tape mode. */
+        char byte;
+        int handled = 0;
+        while (hal_input_tape_byte(&byte)) {
+            int was_active = tape_active();
+            if (!was_active && (save_pending || con.save_dirty) && shell_save_id()) {
+                hal_save_write(shell_save_id(), con.save);
+                save_pending = 0; con.save_dirty = 0;
+            }
+            handled |= tape_byte(byte);
+            if (was_active && !tape_active()) {
+                con_init(&con, framebuffer);
+                shell_init(&con, SLOTS, NSLOTS, load_save);
+                shell_autostart(HOCUS_AUTOSTART_SLOT, HOCUS_AUTOSTART_TICKS);
+                shell_set_note(hal_kbd_note());
+#if CONFIG_HOCUS_SLEEP
+                shell_enable_sleep(1);
+                last_input = esp_timer_get_time(); select_since = 0;
+                standby = standby_armed = swallow = 0;
+#endif
+                last_mode = -1;
+            }
+        }
+        if (tape_active() && hal_input_take_shot()) print_frame();
+        if (handled || tape_active()) {
+            if (handled && tape_active()) {
+                hal_video_present(con.fb, con.pal, con.pal_dirty);
+                con.pal_dirty = 0;
+            }
+            /* Never catch up wall time after a replay or a long serial shot. */
+            ticks_done = ticks_due;
+            sec_start = esp_timer_get_time();
+            ticks_sec = frames_sec = 0;
+            continue;
+        }
+#endif
         uint32_t due = ticks_due - ticks_done;
         if (due == 0) continue;
         if (due > MAX_CATCHUP) { ticks_done = ticks_due - MAX_CATCHUP; due = MAX_CATCHUP; }
@@ -348,6 +391,9 @@ void app_main(void)
     shell_init(&con, SLOTS, NSLOTS, load_save);
     shell_autostart(HOCUS_AUTOSTART_SLOT, HOCUS_AUTOSTART_TICKS);
 
+#if CONFIG_HOCUS_TAPE
+    tape_init(&con, SLOTS, NSLOTS, tape_reply, print_frame);
+#endif
     hal_input_init();
     hal_video_init();
     hal_audio_init();

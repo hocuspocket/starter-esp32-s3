@@ -15,4 +15,11 @@ int hal_input_take_home(void);
 int hal_input_take_mute(void);
 int hal_input_take_shot(void);
 
+#ifdef ESP_PLATFORM
+#include "sdkconfig.h"
+#endif
+#if CONFIG_HOCUS_TAPE
+int hal_input_tape_byte(char *ch);
+#endif
+
 #endif

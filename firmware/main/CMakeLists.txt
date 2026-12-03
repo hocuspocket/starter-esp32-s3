@@ -16,3 +16,8 @@ idf_component_register(
 # an octal escape, so one could only come from C that jsc did not write.
 set_source_files_properties(${HOCUS_CART_SRCS} PROPERTIES COMPILE_OPTIONS "-Werror=trigraphs")
 set_source_files_properties(${HOCUS_CART_WRAPV} PROPERTIES COMPILE_OPTIONS "-fwrapv;-Werror=trigraphs")
+
+# Keep the tape parser and all protocol strings out of release builds.
+if(CONFIG_HOCUS_TAPE)
+    target_sources(${COMPONENT_LIB} PRIVATE "../console/tape.c")
+endif()

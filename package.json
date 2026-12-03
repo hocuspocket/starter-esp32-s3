@@ -6,7 +6,7 @@
   "description": "Hocus Pocket: an open pocket console. The console runtime in C, a JavaScript to C cartridge compiler, a browser emulator and a sample game.",
   "scripts": {
     "start": "npx --yes serve -l 8080 .",
-    "test": "node tools/check-layout.js && node tools/carts.js --check && node tools/portlint.js && node tools/jsc/cli.js --check-all --strict && node tools/jsc/test/run.js && node tools/jsc/test/strings.js && node tools/golden/shim-check.js && node tools/host-check.js && node tools/replay.js --all && node tools/strict-check.js && node tools/data-check.js && node tools/firmware-check.js && node tools/check-workflows.js && node tools/verified-check.js && node tools/clip-check.js && node tools/mcp-check.js && node tools/check-spellbook.js && node tools/smoke.js",
+    "test": "node tools/check-layout.js && node tools/build-site.test.js && node tools/console-digest.test.js && node tools/console-digest.js --check && node tools/carts.js --check && node tools/portlint.js && node tools/jsc/cli.js --check-all --strict && node tools/jsc/test/run.js && node tools/jsc/test/strings.js && node tools/golden/shim-check.js && node tools/host-check.js && node tools/replay.js --all && node tools/hil/test.js && node tools/strict-check.js && node tools/data-check.js && node tools/firmware-check.js && node tools/check-workflows.js && node tools/verified-check.js && node tools/clip-check.js && node tools/mcp-check.js && node tools/check-spellbook.js && node tools/smoke.js",
     "layout": "node tools/check-layout.js",
     "carts": "node tools/carts.js",
     "tape": "node tools/tape.js",
@@ -27,10 +27,13 @@
     "build-music": "node tools/build-music.js",
     "sd-sync": "python3 tools/sd-sync.py",
     "build-wordmark": "node tools/build-wordmark.js",
-    "build-console-tables": "node tools/build-console-tables.js"
+    "build-console-tables": "node tools/build-console-tables.js",
+    "build-site": "node tools/build-site.js"
+  },
+  "dependencies": {
+    "acorn": "^8.14.0"
   },
   "devDependencies": {
-    "acorn": "^8.14.0",
     "playwright": "^1.50.0"
   }
 }
