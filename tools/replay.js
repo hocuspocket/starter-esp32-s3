@@ -107,7 +107,7 @@ function buildC(check) {
     .concat(Object.keys(cfg.assetGlobals).map((k) => path.join(dir, cfg.assetGlobals[k])))
     .concat(["console.c", "snd.c", "jsc_rt.c"].map((f) => path.join(CON, f)));
   const exe = path.join(tmp, id + (check ? "-check" : ""));
-  const cc = ["-O1", "-std=c99", "-Wall", "-Wextra", "-fwrapv", "-I" + CON, "-I" + dir, "-DCART=" + cfg.symbol, "-DCART_H=\"" + cfg.header + "\""]
+  const cc = ["-O1", "-std=c99", "-Wall", "-Wextra", "-Werror=trigraphs", "-fwrapv", "-I" + CON, "-I" + dir, "-DCART=" + cfg.symbol, "-DCART_H=\"" + cfg.header + "\""]
     .concat(stats ? ["-DSTATS=" + stats[1]] : [], check ? ["-DJSC_CHECK"] : [], ["-o", exe], src);
   const r = spawnSync("cc", cc, { encoding: "utf8" });
   if (r.error && r.error.code === "ENOENT") return null;

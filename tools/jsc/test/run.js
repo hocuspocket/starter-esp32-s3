@@ -53,7 +53,7 @@ function buildC(check) {
   const exe = path.join(tmp, check ? "fixture-check" : "fixture");
   const src = [path.join(__dirname, "..", "host", "replay_main.c"), path.join(tmp, "jsc_test.c"), path.join(tmp, "assets.c"),
     path.join(CON, "console.c"), path.join(CON, "snd.c"), path.join(CON, "jsc_rt.c")];
-  const args = ["-O1", "-std=c99", "-Wall", "-Wextra", "-fwrapv", "-I" + CON, "-I" + tmp, "-DCART=JSC_TEST_CART", "-DCART_H=\"jsc_test.h\"",
+  const args = ["-O1", "-std=c99", "-Wall", "-Wextra", "-Werror=trigraphs", "-fwrapv", "-I" + CON, "-I" + tmp, "-DCART=JSC_TEST_CART", "-DCART_H=\"jsc_test.h\"",
     "-DSTATS=jsc_test_stats", "-o", exe].concat(check ? ["-DJSC_CHECK"] : [], src);
   const r = spawnSync("cc", args, { encoding: "utf8" });
   if (r.error && r.error.code === "ENOENT") return null;

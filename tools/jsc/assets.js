@@ -19,6 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const { cstr } = require("./cstr.js");
 const { T, StructDef, unify, ELEM_C, ELEM_OF_CTOR, fname } = require("./types.js");
 
 function isTA(v) { return ArrayBuffer.isView(v) && !(v instanceof DataView); }
@@ -159,7 +160,7 @@ class AssetModel {
       for (let i = 0; i < a.length; i += per) out.push("    " + Array.prototype.slice.call(a, i, i + per).map((x) => (typeof x === "boolean" ? (x ? 1 : 0) : x)).join(",") + ",");
       return out.join("\n");
     }
-    function str(s) { return JSON.stringify(s); }
+    const str = cstr;
     /* the C initializer of value v at type t */
     function init(v, t) {
       if (v === null || v === undefined) return t.k === "int" ? "0" : "0";

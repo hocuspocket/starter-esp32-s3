@@ -11,6 +11,7 @@
 const acorn = require("acorn");
 const API = require("./api.js");
 const { snapshot, wantedKeys } = require("./snapshot.js");
+const { cstr } = require("./cstr.js");
 const { T, StructDef, unify, same, show, cdecl, ELEM_C, ELEM_OF_CTOR, TypeError_, fname } = require("./types.js");
 
 const RESERVED = new Set(("auto break case char const continue default do double else enum extern float for goto if inline int long " +
@@ -33,9 +34,6 @@ function walk(node, fn, parent) {
   }
 }
 
-function cstr(s) {
-  return "\"" + String(s).replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\n/g, "\\n") + "\"";
-}
 function cnum(v) {
   if (typeof v === "boolean") return v ? "1" : "0";
   if (v >= -2147483648 && v <= 2147483647) return v < 0 ? "(" + v + ")" : String(v);

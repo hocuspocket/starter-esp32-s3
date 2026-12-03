@@ -12,4 +12,7 @@ idf_component_register(
 
 # Cartridges written by tools/jsc carry JavaScript's integer wrap: two's complement
 # overflow is defined for them, as it is in the JavaScript they come from.
-set_source_files_properties(${HOCUS_CART_WRAPV} PROPERTIES COMPILE_OPTIONS "-fwrapv")
+# A trigraph in a cartridge is an error: tools/jsc writes every "?" in a string as
+# an octal escape, so one could only come from C that jsc did not write.
+set_source_files_properties(${HOCUS_CART_SRCS} PROPERTIES COMPILE_OPTIONS "-Werror=trigraphs")
+set_source_files_properties(${HOCUS_CART_WRAPV} PROPERTIES COMPILE_OPTIONS "-fwrapv;-Werror=trigraphs")
