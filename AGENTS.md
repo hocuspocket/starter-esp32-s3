@@ -41,6 +41,8 @@ npm test                             everything. The one command that proves the
 npm start                            play in a browser at http://localhost:8080
 ```
 
+The same commands, as tools over MCP, for an agent that would rather not use a shell: `node tools/mcp.js` serves `compile`, `replay`, `shot` (it returns the pictures), `tape` and `check` over stdio. It finds the repository from its own path, so it can be started from anywhere. In Claude Code, from this folder: `claude mcp add hocus -- node tools/mcp.js`. In Codex: `codex mcp add hocus -- node /path/to/this/repository/tools/mcp.js`.
+
 ## How to work here
 
 - **Prove it.** A game is done when `npm test` exits 0 and you have looked at pictures of it. Paste the last lines of the test run in your report. If a step could not run on this machine, say which.
