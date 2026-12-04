@@ -29,6 +29,9 @@ CONFIG_FATFS_MAX_LFN=255
 CONFIG_APP_REPRODUCIBLE_BUILD=y
 # The version in the image is this, not `git describe`, which differs between a
 # checkout and a copy and with uncommitted changes. It is package.json's version
-# (tools/firmware-check.js holds the two equal).
+# (tools/firmware-check.js holds the two equal). release-please bumps it between
+# the markers.
 CONFIG_APP_PROJECT_VER_FROM_CONFIG=y
+# x-release-please-start-version
 CONFIG_APP_PROJECT_VER="0.1.0"
+# x-release-please-end

@@ -11,6 +11,10 @@
           "type": "json",
           "path": "hocus.json",
           "jsonpath": "$.starter_version"
+        },
+        {
+          "type": "generic",
+          "path": "firmware/sdkconfig.defaults"
         }
       ]
     }
