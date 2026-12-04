@@ -84,9 +84,14 @@ assert(!fs.existsSync(path.join(copy, "firmware", "pwned")), "the port did not r
 assert.match(fs.readFileSync(path.join(ROOT, "firmware", "sdkconfig.defaults"), "utf8"), /^CONFIG_APP_REPRODUCIBLE_BUILD=y$/m);
 for (const b of ["es3n28p", "devkitc"]) assert(!/CONFIG_APP_REPRODUCIBLE_BUILD/.test(fs.readFileSync(path.join(ROOT, "firmware", "sdkconfig.defaults." + b), "utf8")), b + " does not turn it off");
 
-const version = /^CONFIG_APP_PROJECT_VER="([^"]*)"$/m.exec(fs.readFileSync(path.join(ROOT, "firmware", "sdkconfig.defaults"), "utf8"));
-assert.match(fs.readFileSync(path.join(ROOT, "firmware", "sdkconfig.defaults"), "utf8"), /^CONFIG_APP_PROJECT_VER_FROM_CONFIG=y$/m, "the image's version comes from the config, not git");
-assert(version && version[1] === require(path.join(ROOT, "package.json")).version, "the image's version is package.json's");
+// The image's version is package.json's, read by the project's CMakeLists before project(), so a release bumps one file.
+const defaults = fs.readFileSync(path.join(ROOT, "firmware", "sdkconfig.defaults"), "utf8");
+assert.match(defaults, /^# CONFIG_APP_PROJECT_VER_FROM_CONFIG is not set$/m, "the version does not come from the config");
+assert(!/^CONFIG_APP_PROJECT_VER/m.test(defaults), "no version in sdkconfig.defaults");
+const project = fs.readFileSync(path.join(ROOT, "firmware", "CMakeLists.txt"), "utf8");
+const reads = project.indexOf('string(JSON PROJECT_VER GET "${package_json}" version)');
+assert(reads > 0 && /file\(READ "\$\{CMAKE_CURRENT_LIST_DIR\}\/\.\.\/package\.json" package_json\)/.test(project) && reads < project.indexOf("project(hocuspocket)"), "PROJECT_VER is package.json's version, set before project()");
+assert.match(fs.readFileSync(path.join(ROOT, "firmware", "main", "CMakeLists.txt"), "utf8"), /if\(CONFIG_APP_PROJECT_VER_FROM_CONFIG\)\s+message\(FATAL_ERROR/, "a stale sdkconfig that takes the version from the config stops the build");
 
 // 7. The build image (.devcontainer/Dockerfile) and the verified build use the same ESP-IDF and the same Node.
 const dockerfile = fs.readFileSync(path.join(ROOT, ".devcontainer", "Dockerfile"), "utf8");
@@ -101,4 +106,4 @@ assert.strictEqual(fs.readFileSync(path.join(ROOT, ".devcontainer", ".nvmrc"), "
 assert.match(dockerfile, /^ARG NODE_SHA256_AMD64=[0-9a-f]{64}$/m);
 assert.match(dockerfile, /sha256sum -c -/, "the Node download is checked");
 
-console.log("firmware-check: boards refused before anything runs; the verified build's flags (games, strict, data, no replay); the merged image; board and port as arguments only; reproducible builds asked of every board, with the version pinned; the build image's ESP-IDF and Node are build.yml's");
+console.log("firmware-check: boards refused before anything runs; the verified build's flags (games, strict, data, no replay); the merged image; board and port as arguments only; reproducible builds asked of every board, with package.json's version; the build image's ESP-IDF and Node are build.yml's");

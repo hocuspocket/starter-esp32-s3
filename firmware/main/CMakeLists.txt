@@ -17,6 +17,12 @@ idf_component_register(
 set_source_files_properties(${HOCUS_CART_SRCS} PROPERTIES COMPILE_OPTIONS "-Werror=trigraphs")
 set_source_files_properties(${HOCUS_CART_WRAPV} PROPERTIES COMPILE_OPTIONS "-fwrapv;-Werror=trigraphs")
 
+# A board's sdkconfig from before the version came from package.json would
+# still take it from the config, and the image would carry a stale version.
+if(CONFIG_APP_PROJECT_VER_FROM_CONFIG)
+    message(FATAL_ERROR "this board's sdkconfig takes the version from the config, not package.json: delete firmware/sdkconfig.<board> once and build again")
+endif()
+
 # Keep the tape parser and all protocol strings out of release builds.
 if(CONFIG_HOCUS_TAPE)
     target_sources(${COMPONENT_LIB} PRIVATE "../console/tape.c")
