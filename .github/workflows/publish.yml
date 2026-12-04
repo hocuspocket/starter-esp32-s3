@@ -14,5 +14,5 @@ jobs:
       contents: read # Check out this fork.
       pages: write # Deploy the built site to Pages.
       id-token: write # Pages asks for this run's identity before it deploys.
-    # release-please's first release sets the real tag. Replace v0 before use.
-    uses: hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@v0 # zizmor: ignore[unpinned-uses] -- Required bootstrap tag; replace after the first release.
+    # v0 follows the starter's newest 0.x release: its release workflow moves the tag.
+    uses: hocuspocket/starter-esp32-s3/.github/workflows/pages.yml@v0 # zizmor: ignore[unpinned-uses] -- v0 moves with each 0.x release, so forks get fixes.

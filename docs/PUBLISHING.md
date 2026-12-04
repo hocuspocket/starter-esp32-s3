@@ -3,9 +3,9 @@
 Fork the starter into your GitHub account. Your games stay in your repository.
 GitHub Pages serves the browser player and your firmware downloads.
 
-This publisher is prepared locally. Before its first public use, the maintainer
-must replace the `@v0` bootstrap reference in `publish.yml` with the first
-released version. The ESP-IDF image is already pinned by digest.
+`publish.yml` calls the starter's publisher at `@v0`. Each 0.x release of the
+starter moves that tag, so your fork picks up fixes without editing the
+workflow. The ESP-IDF image is pinned by digest.
 
 ## The two settings
 
@@ -46,7 +46,7 @@ before writing it belong to the install work. No script is loaded from a CDN.
 | No run appears | Open Actions and enable workflows as above. A disabled workflow cannot start or print a log. Then run Publish. |
 | `Pages is missing or inaccessible` | Set Settings > Pages > Build and deployment > Source to GitHub Actions. If it is already set, check that repository and organisation policy allow Pages. The workflow cannot distinguish those policies from a missing site. |
 | `Pages uses a branch` | Change that same Source setting to GitHub Actions, then re-run Publish. |
-| The reusable workflow cannot be found | Check the released tag in `publish.yml`. `v0` is a bootstrap marker, not a release promised to exist. |
+| The reusable workflow cannot be found | Check the tag in `publish.yml` exists in the starter. `v0` follows the newest 0.x release. |
 | The container image cannot be pulled | The ESP-IDF image is pinned by its digest in the organisation's workflow. If that digest has gone from Docker Hub, the maintainer pins a current one. Report it in the starter's tracker. |
 | A game does not compile, or a golden differs | Read the named game and line in the log. Follow [Building firmware](BUILDING-FIRMWARE.md). Publishing stops until the checks pass. |
 | `hash mismatch` or `archive hash mismatch` | A file differs from the build's record. Do not bless it. Re-run the build and investigate if it repeats. |
