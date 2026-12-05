@@ -7,12 +7,12 @@ In it:
 - the console's runtime in C, with board support for two boards;
 - a compiler that turns a game written in a small subset of JavaScript into C;
 - a browser emulator that runs the same game file;
-- two games: Scarf Trick, and Curtain Call, which an AI agent wrote from the Spellbook alone as a test of that document;
+- three games: Scarf Trick; Curtain Call, which an AI agent wrote from the Spellbook alone as a test of that document; and Encore, Curtain Call with a chain bonus and a new shape for every wall;
 - documentation for people in `docs/`, and for AI agents in `AGENTS.md` and `spellbook/`.
 
 A game is written once. The same `game.js` runs in the browser and, compiled, on the console, and a recording of the same button presses gives the same frames on both. The tests hold every game to that.
 
-**Status: early.** The emulator runs and the tests pass. The firmware builds for both boards, and this tree has not been flashed to one yet. There is no portal to share a game on yet.
+**Status: early.** The emulator runs and the tests pass. The firmware builds for both boards. This tree was first flashed to an ES3N28P on 5 December 2026, and its menu, Scarf Trick's title and Scarf Trick's whole tape matched the emulator there (`docs/BUILDING-FIRMWARE.md`). The DevKitC has not run it yet. There is no portal to share a game on yet.
 
 ## The console
 
@@ -79,7 +79,7 @@ Either way, `npm test` says whether the game is sound: it compiles, and it plays
 | Path | What it is |
 |---|---|
 | `hocus.json` | what this repository holds: the platform, the boards and the list of games |
-| `games/<id>/` | a game, one folder: `game.js`, `assets.js`, `cart.json`, its tape and its golden, and `bot.js` where a player records the tape. Two are here, `scarf-trick` and `curtain-call` |
+| `games/<id>/` | a game, one folder: `game.js`, `assets.js`, `cart.json`, its tape and its golden, and `bot.js` where a player records the tape. Three are here, `scarf-trick`, `curtain-call` and `encore` |
 | `index.html` | the web shell: the menu, the pad and the screen |
 | `runtime/console-shim.js` | the console's API in the browser |
 | `tools/jsc/` | the compiler, JavaScript to C |

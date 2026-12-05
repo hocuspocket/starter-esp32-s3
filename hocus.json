@@ -9,7 +9,8 @@
   "starter_version": "0.2.0",
   "carts": [
     "scarf-trick",
-    "curtain-call"
+    "curtain-call",
+    "encore"
   ],
-  "console_digest": "ed061c716dfcf0e0c381e12bf230073706eb99ac80506d0ede3bbb25f36c2ebe"
+  "console_digest": "b67a789150afa0dd20d0c8ac24c2777b11357b5f11f968fb1f2dc6a12a294592"
 }

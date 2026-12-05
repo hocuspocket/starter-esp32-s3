@@ -197,13 +197,18 @@ The browser's wheel menu is web only for now; the console shows a sliding row
 of cards. The image is 0.74 MB for the ES3N28P and 0.58 MB for the DevKitC, in
 an 8 MB application partition.
 
-### Nobody has run this tree on a board yet
+### What has run on a board
 
-The firmware in this tree builds for both boards. It has not been flashed. The
-console's code ran on both boards before this repository began
-(`firmware/README.md` has those measurements), but the first flash of this tree
-is still to do, and it is the measurement to make first. Flash, start the
-serial pad with a log, play Scarf Trick for a minute, and read the stats lines:
+The firmware in this tree builds for both boards. It was first flashed on
+5 December 2026, to an ES3N28P, by `tools/hil.sh` (below): the board's menu and
+Scarf Trick's title screen matched the emulator's with 0 of 76,800 pixels
+different, and Scarf Trick's tape of 5,400 ticks gave the golden's pixel roll
+(1022985774) and state roll (351427020), with its last frame identical. The
+DevKitC has not run this tree yet. The console's code ran on both boards before
+this repository began (`firmware/README.md` has those measurements).
+
+The timing on a board is still to measure. Flash, start the serial pad with a
+log, play Scarf Trick for a minute, and read the stats lines:
 
 ```
 python3 tools/serial-pad.py --log board.log
@@ -265,7 +270,7 @@ else in the repository is edited by hand (`docs/STANDARD.md`).
    `node tools/tape.js <id> "wait:60 start right:40 a"` writes one from a
    short script of presses. A game that takes skill has a player of its
    own, `games/<id>/bot.js`, and `node tools/tape.js <id> --bot` asks it
-   for the buttons: both games here have one. Then bless the golden
+   for the buttons: every game here has one. Then bless the golden
    with `node tools/replay.js <id> --write`.
 5. `npm test`, then `npm run firmware`.
 

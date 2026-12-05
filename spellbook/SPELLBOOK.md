@@ -49,7 +49,7 @@ The player leaves a game with the console's Home (Escape in the browser, Start w
 | `CREDITS.md`, `README.md` | who made what, and the front page | add your game |
 | `runtime/`, `firmware/console/`, `firmware/main/`, `tools/`, `index.html`, `docs/`, `spellbook/` | the console, the tools and the documents | leave alone |
 | `LICENSE`, `NOTICE`, `LICENSES/`, `TRADEMARKS.md`, `CONTRIBUTING.md` | the licences, the rule for the name, and how a change is sent | leave alone |
-| `games/scarf-trick/`, `games/curtain-call/` | two complete games. Read them. An AI agent wrote Curtain Call from this document alone, as a test of it | leave alone unless asked |
+| `games/scarf-trick/`, `games/curtain-call/`, `games/encore/` | three complete games. Read them. An AI agent wrote Curtain Call from this document alone, as a test of it; Encore is Curtain Call changed later, so compare the two to see a game grow | leave alone unless asked |
 | `shots/` | pictures from `tools/shot.js`. Git ignores the folder | look at them |
 | `clips/` | videos, GIFs and posters from `tools/clip.js`. Git ignores the folder | post them |
 
