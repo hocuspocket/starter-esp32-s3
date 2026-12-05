@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/hocuspocket/starter-esp32-s3/compare/v0.2.0...v0.3.0) (2026-12-05)
+
+
+### Features
+
+* Encore, Curtain Call with a chain bonus and a shape for every wall ([#4](https://github.com/hocuspocket/starter-esp32-s3/issues/4)) ([90f4aa4](https://github.com/hocuspocket/starter-esp32-s3/commit/90f4aa472f8d51d0e9a8ef0ed3592c599f3eb0e4347b23ce809d4d5d9771851e))
+
 ## [0.2.0](https://github.com/hocuspocket/starter-esp32-s3/compare/v0.1.1...v0.2.0) (2026-12-05)
 
 

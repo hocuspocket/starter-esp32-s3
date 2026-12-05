@@ -1,6 +1,6 @@
 {
   "name": "hocuspocket",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "Apache-2.0",
   "description": "Hocus Pocket: an open pocket console. The console runtime in C, a JavaScript to C cartridge compiler, a browser emulator and a sample game.",
