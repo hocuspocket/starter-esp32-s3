@@ -93,6 +93,12 @@ const reads = project.indexOf('string(JSON PROJECT_VER GET "${package_json}" ver
 assert(reads > 0 && /file\(READ "\$\{CMAKE_CURRENT_LIST_DIR\}\/\.\.\/package\.json" package_json\)/.test(project) && reads < project.indexOf("project(hocuspocket)"), "PROJECT_VER is package.json's version, set before project()");
 assert.match(fs.readFileSync(path.join(ROOT, "firmware", "main", "CMakeLists.txt"), "utf8"), /if\(CONFIG_APP_PROJECT_VER_FROM_CONFIG\)\s+message\(FATAL_ERROR/, "a stale sdkconfig that takes the version from the config stops the build");
 
+// The bench check builds a copy of firmware/ elsewhere; the copy must find package.json beside it.
+const bench = path.join(tmp, "bench");
+r = spawnSync("python3", ["-B", path.join(ROOT, "tools", "hil", "prepare.py"), bench, "es3n28p"], { encoding: "utf8" });
+assert.strictEqual(r.status, 0, r.stderr);
+assert(fs.existsSync(path.join(bench, "firmware", "CMakeLists.txt")) && fs.readFileSync(path.join(bench, "package.json"), "utf8") === fs.readFileSync(path.join(ROOT, "package.json"), "utf8"), "tools/hil/prepare.py copies package.json beside the firmware it copies");
+
 // 7. The build image (.devcontainer/Dockerfile) and the verified build use the same ESP-IDF and the same Node.
 const dockerfile = fs.readFileSync(path.join(ROOT, ".devcontainer", "Dockerfile"), "utf8");
 const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "build.yml"), "utf8");
