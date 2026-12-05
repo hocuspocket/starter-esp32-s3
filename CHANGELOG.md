@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/hocuspocket/starter-esp32-s3/compare/v0.1.1...v0.2.0) (2026-12-05)
+
+
+### Features
+
+* **scarf-trick:** a second turn can wait, and the pot shows as it banks ([0379a1e](https://github.com/hocuspocket/starter-esp32-s3/commit/0379a1e2989cc8aa53f85e9e0e5eb5365e83216fc5d2606c257fe25bef137a0c))
+
+
+### Bug Fixes
+
+* **firmware:** another chip at the pad's address is not taken for a pad ([98b2455](https://github.com/hocuspocket/starter-esp32-s3/commit/98b24552183e8fb8b3813347281f7b6c475dee0cc6f29c846e3c2b5b6c62dab4))
+* **hil:** the bench build finds package.json, where the version now comes from ([c0d3fd8](https://github.com/hocuspocket/starter-esp32-s3/commit/c0d3fd83f42389e5ba8a2c40920aa7a1d6a0e64b5e5e30c06e4d1a6181f6f409))
+
 ## [0.1.1](https://github.com/hocuspocket/starter-esp32-s3/compare/v0.1.0...v0.1.1) (2026-12-04)
 
 
