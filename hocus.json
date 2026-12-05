@@ -6,7 +6,7 @@
     "devkitc"
   ],
   "console_spec": 1,
-  "starter_version": "0.1.1",
+  "starter_version": "0.2.0",
   "carts": [
     "scarf-trick",
     "curtain-call"
