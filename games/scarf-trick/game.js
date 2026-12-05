@@ -89,11 +89,12 @@
     create: function (api) {
       const con = HOCUS(api), gfx = con.gfx, snd = con.snd, fx = con.fx, rng = con.rng;
       const S = { mode: TITLE, t: 0, score: 0, pot: 0, best: 0, lives: LIVES, stars: 0, row: 0, banks: 0,
-        len: 0, head: 0, grow: 0, dx: 1, dy: 0, qx: 0, qy: 0, rate: START_RATE, stepT: START_RATE, wait: 0,
-        starX: -1, starY: -1, hatX: -1, hatY: -1 };
+        len: 0, head: 0, grow: 0, dx: 1, dy: 0, qx: 0, qy: 0, nq: 0, rate: START_RATE, stepT: START_RATE, wait: 0,
+        starX: -1, starY: -1, hatX: -1, hatY: -1, popT: 0, popN: 0, popX: 0, popY: 0, sparkT: 0, sparkX: 0, sparkY: 0 };
       const SX = new Uint8Array(RING), SY = new Uint8Array(RING);   // where each silk is, oldest first round the ring
       const GRID = new Uint8Array(CELLS);                           // 1 where the scarf lies
-      const DIG = new Int32Array(20);
+      const TURNS = new Int8Array(4);                               // up to two pressed turns, dx then dy, oldest first
+      const DIG = new Int32Array(22);
 
       /* The save is 256 bytes the console keeps for this cartridge: a mark, then the best score. */
       const SAVE = con.save.read();
@@ -123,7 +124,13 @@
       function scarfAt(x, y) {
         GRID.fill(0);
         S.head = 0; SX[0] = x; SY[0] = y; GRID[y * FW + x] = 1;
-        S.len = 1; S.grow = 2; S.pot = 0; S.row = 0; S.qx = 0; S.qy = 0;
+        S.len = 1; S.grow = 2; S.pot = 0; S.row = 0; S.qx = 0; S.qy = 0; S.nq = 0;
+      }
+      /* A pressed turn waits for the next step. Two can wait, so a quick double turn
+         between steps is not lost. A turn must be a quarter turn from the one before it. */
+      function queueTurn(qx, qy) {
+        const px = S.nq > 0 ? TURNS[S.nq * 2 - 2] : S.dx, py = S.nq > 0 ? TURNS[S.nq * 2 - 1] : S.dy;
+        if (S.nq < 2 && qx * px + qy * py === 0) { TURNS[S.nq * 2] = qx; TURNS[S.nq * 2 + 1] = qy; S.nq++; }
       }
       function newShow() {
         S.score = 0; S.lives = LIVES; S.stars = 0; S.banks = 0; S.rate = START_RATE; S.stepT = START_RATE;
@@ -148,7 +155,7 @@
       /* Into the hat: the pot is banked, the scarf comes out again where the hat stood, and the hat moves. */
       function bank() {
         const x = S.hatX, y = S.hatY;
-        if (S.pot > 0) { S.banks++; snd.seq(TADA); }
+        if (S.pot > 0) { S.banks++; snd.seq(TADA); S.popN = S.pot; S.popT = 48; S.popX = fx.clamp(OX + x * CELL + 4, 28, 292); S.popY = fx.clamp(OY + y * CELL, 40, 232); }
         S.score += S.pot;
         scarfAt(x, y);
         placeHat();
@@ -157,11 +164,14 @@
         S.stars++; S.row++; S.pot += 10 * S.row; S.grow += 2;
         S.rate = fx.clamp(START_RATE - (S.stars >> 2), TOP_RATE, START_RATE);
         snd.note(0, 520 + 40 * fx.clamp(S.row, 0, 12), 5, 130, 1);
+        S.sparkT = 12; S.sparkX = OX + S.starX * CELL + 4; S.sparkY = OY + S.starY * CELL + 4;
         placeStar();
       }
       /* One step of the rabbit. The tail moves out first, so the rabbit may follow it closely. */
       function step() {
-        if (S.qx !== 0 || S.qy !== 0) { S.dx = S.qx; S.dy = S.qy; S.qx = 0; S.qy = 0; }
+        if (S.nq > 0) {
+          S.dx = TURNS[0]; S.dy = TURNS[1]; TURNS[0] = TURNS[2]; TURNS[1] = TURNS[3]; S.nq--; S.qx = 0; S.qy = 0;
+        } else if (S.qx !== 0 || S.qy !== 0) { S.dx = S.qx; S.dy = S.qy; S.qx = 0; S.qy = 0; }
         const nx = SX[S.head] + S.dx, ny = SY[S.head] + S.dy;
         if (nx < 0 || nx >= FW || ny < 0 || ny >= FH) { knot(); return; }
         if (nx === S.hatX && ny === S.hatY) { bank(); return; }
@@ -181,6 +191,10 @@
         S.t++;
         const start = con.input.take("start");
         const a = con.input.take("a");
+        const up = con.input.take("up"), down = con.input.take("down");      // taken every tick, so no press
+        const left = con.input.take("left"), right = con.input.take("right"); // waits on a title or a knot
+        if (S.popT > 0) S.popT--;
+        if (S.sparkT > 0) S.sparkT--;
         if (S.mode === TITLE || S.mode === OVER) {
           if (start || a) newShow();
         } else if (S.mode === KNOT) {
@@ -190,8 +204,13 @@
             else { S.dx = 1; S.dy = 0; S.hatX = -1; S.starX = -1; scarfAt(6, FH >> 1); placeHat(); placeStar(); S.mode = PLAY; }
           }
         } else {
-          /* A turn is always a quarter turn, so the pad's other axis is the one that is read. */
-          if (S.dx !== 0) {
+          if (up) queueTurn(0, -1);
+          if (down) queueTurn(0, 1);
+          if (left) queueTurn(-1, 0);
+          if (right) queueTurn(1, 0);
+          /* With nothing pressed, a held pad still turns: a quarter turn, so the other axis is read. */
+          if (S.nq > 0) { S.qx = 0; S.qy = 0; }
+          else if (S.dx !== 0) {
             if (con.input.held.up) { S.qx = 0; S.qy = -1; }
             else if (con.input.held.down) { S.qx = 0; S.qy = 1; }
           } else {
@@ -228,6 +247,12 @@
           gfx.blit(A.silks[((i - 1) >> 1) % 6], OX + SX[k] * CELL, OY + SY[k] * CELL, false);
         }
         gfx.blit(A.rabbit, OX + SX[S.head] * CELL, OY + SY[S.head] * CELL, S.dx < 0);
+        if (S.sparkT > 0) {                                       // the star just taken, as four rays
+          const r = 14 - S.sparkT;
+          gfx.hline(S.sparkX - r - 2, S.sparkY, 3, C.GOLD); gfx.hline(S.sparkX + r, S.sparkY, 3, C.GOLD);
+          gfx.vline(S.sparkX, S.sparkY - r - 2, 3, C.GOLD); gfx.vline(S.sparkX, S.sparkY + r, 3, C.GOLD);
+        }
+        if (S.popT > 0) gfx.textC("+" + S.popN, S.popX, S.popY - 12 - ((48 - S.popT) >> 2), (S.popT & 4) !== 0 || S.popT > 16 ? C.GOLD : C.WHITE, 1);
       }
       function drawCard(lines) {
         gfx.rect(36, 72, 248, 26 + lines * 12, C.INK);
@@ -261,6 +286,8 @@
         DIG[7] = S.row; DIG[8] = S.len; DIG[9] = S.head; DIG[10] = S.grow; DIG[11] = S.dx; DIG[12] = S.dy; DIG[13] = S.rate;
         DIG[14] = S.stepT; DIG[15] = S.starX; DIG[16] = S.starY; DIG[17] = S.hatX; DIG[18] = S.hatY;
         DIG[19] = SX[S.head] | (SY[S.head] << 8);
+        DIG[20] = S.nq | (TURNS[0] << 8) | (TURNS[1] << 12) | (TURNS[2] << 16) | (TURNS[3] << 20);
+        DIG[21] = S.popT | (S.popN << 8) | (S.sparkT << 24);
         return DIG;
       }
       function stats() { return { score: S.score, best: S.best, stars: S.stars, banks: S.banks, lives: S.lives }; }

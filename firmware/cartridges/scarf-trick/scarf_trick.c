@@ -39,6 +39,7 @@ struct stg_S {
     int32_t dy;
     int32_t qx;
     int32_t qy;
+    int32_t nq;
     int32_t rate;
     int32_t stepT;
     int32_t wait;
@@ -46,6 +47,13 @@ struct stg_S {
     int32_t starY;
     int32_t hatX;
     int32_t hatY;
+    int32_t popT;
+    int32_t popN;
+    int32_t popX;
+    int32_t popY;
+    int32_t sparkT;
+    int32_t sparkX;
+    int32_t sparkY;
 };
 struct stg_stats_ret {
     int32_t score;
@@ -153,7 +161,8 @@ static struct stg_S S;
 static uint8_t SX[1024];
 static uint8_t SY[1024];
 static uint8_t GRID[988];
-static int32_t DIG[20];
+static int8_t TURNS[4];
+static int32_t DIG[22];
 static uint8_t *SAVE;
 
 static void loadPalette(void);
@@ -167,6 +176,7 @@ static void curtain(void);
 static void scarfAt(int32_t x, int32_t y);
 static void placeHat(void);
 static void placeStar(void);
+static void queueTurn(int32_t qx, int32_t qy);
 static void step(void);
 static void drawStage(void);
 static void drawCard(int32_t lines);
@@ -185,12 +195,22 @@ static void loadPalette(void)
     }
 }
 
-/* update, games/scarf-trick/game.js:180 */
+/* update, games/scarf-trick/game.js:190 */
 static void update(void)
 {
     S.t++;
     int32_t start = con_take(jc, BTN_START);
     int32_t a = con_take(jc, BTN_A);
+    int32_t up = con_take(jc, BTN_UP);
+    int32_t down = con_take(jc, BTN_DOWN);
+    int32_t left = con_take(jc, BTN_LEFT);
+    int32_t right = con_take(jc, BTN_RIGHT);
+    if (S.popT > 0) {
+        S.popT--;
+    }
+    if (S.sparkT > 0) {
+        S.sparkT--;
+    }
     if ((S.mode == 0) || (S.mode == 3)) {
         if (start || a) {
             newShow();
@@ -212,7 +232,22 @@ static void update(void)
             }
         }
     } else {
-        if (S.dx != 0) {
+        if (up) {
+            queueTurn(0, (-1));
+        }
+        if (down) {
+            queueTurn(0, 1);
+        }
+        if (left) {
+            queueTurn((-1), 0);
+        }
+        if (right) {
+            queueTurn(1, 0);
+        }
+        if (S.nq > 0) {
+            S.qx = 0;
+            S.qy = 0;
+        } else if (S.dx != 0) {
             if ((jc->held & BTN_BIT(BTN_UP)) != 0) {
                 S.qx = 0;
                 S.qy = (-1);
@@ -237,7 +272,7 @@ static void update(void)
     }
 }
 
-/* draw, games/scarf-trick/game.js:236 */
+/* draw, games/scarf-trick/game.js:261 */
 static void draw(void)
 {
     drawStage();
@@ -266,7 +301,7 @@ static void draw(void)
     }
 }
 
-/* stateDigest, games/scarf-trick/game.js:259 */
+/* stateDigest, games/scarf-trick/game.js:284 */
 static int32_t *stateDigest(void)
 {
     DIG[0] = S.mode;
@@ -289,7 +324,9 @@ static int32_t *stateDigest(void)
     DIG[17] = S.hatX;
     DIG[18] = S.hatY;
     DIG[19] = (SX[S.head] | JSC_SHL(SY[S.head], 8));
-    stateDigest__retlen = 20;
+    DIG[20] = ((((S.nq | JSC_SHL(TURNS[0], 8)) | JSC_SHL(TURNS[1], 12)) | JSC_SHL(TURNS[2], 16)) | JSC_SHL(TURNS[3], 20));
+    DIG[21] = ((S.popT | JSC_SHL(S.popN, 8)) | JSC_SHL(S.sparkT, 24));
+    stateDigest__retlen = 22;
     return DIG;
 }
 
@@ -313,7 +350,7 @@ static void drawCover(int32_t w, int32_t h, int32_t tick)
     con_blit(jc, (const con_sprite_t *)((&SCARF_TRICK_ASSETS.star)), jcx + (35), jcy + ((24 - lift)), 0, NULL);
 }
 
-/* newShow, games/scarf-trick/game.js:128 */
+/* newShow, games/scarf-trick/game.js:135 */
 static void newShow(void)
 {
     S.score = 0;
@@ -335,7 +372,7 @@ static void newShow(void)
     snd_seq(jsc_rows0, 3);
 }
 
-/* curtain, games/scarf-trick/game.js:140 */
+/* curtain, games/scarf-trick/game.js:147 */
 static void curtain(void)
 {
     S.mode = 3;
@@ -349,23 +386,24 @@ static void curtain(void)
     }
 }
 
-/* scarfAt, games/scarf-trick/game.js:123 */
+/* scarfAt, games/scarf-trick/game.js:124 */
 static void scarfAt(int32_t x, int32_t y)
 {
     for (int32_t jsc_k2 = 0; jsc_k2 < 988; jsc_k2++) GRID[jsc_k2] = (uint8_t)(0);
     S.head = 0;
     SX[0] = (uint8_t)(x);
     SY[0] = (uint8_t)(y);
-    GRID[JSC_N((((int64_t)y * 38) + x), 125)] = (uint8_t)(1);
+    GRID[JSC_N((((int64_t)y * 38) + x), 126)] = (uint8_t)(1);
     S.len = 1;
     S.grow = 2;
     S.pot = 0;
     S.row = 0;
     S.qx = 0;
     S.qy = 0;
+    S.nq = 0;
 }
 
-/* placeHat, games/scarf-trick/game.js:116 */
+/* placeHat, games/scarf-trick/game.js:117 */
 static void placeHat(void)
 {
     int32_t rx = SX[S.head];
@@ -382,7 +420,7 @@ static void placeHat(void)
     S.hatY = y;
 }
 
-/* placeStar, games/scarf-trick/game.js:110 */
+/* placeStar, games/scarf-trick/game.js:111 */
 static void placeStar(void)
 {
     int32_t x = 0;
@@ -397,10 +435,30 @@ static void placeStar(void)
     S.starY = y;
 }
 
-/* step, games/scarf-trick/game.js:163 */
+/* queueTurn, games/scarf-trick/game.js:131 */
+static void queueTurn(int32_t qx, int32_t qy)
+{
+    int32_t px = ((S.nq > 0) ? TURNS[JSC_N((((int64_t)(S.nq) * 2) - 2), 132)] : S.dx);
+    int32_t py = ((S.nq > 0) ? TURNS[JSC_N((((int64_t)(S.nq) * 2) - 1), 132)] : S.dy);
+    if ((S.nq < 2) && ((((int64_t)qx * px) + ((int64_t)qy * py)) == 0)) {
+        TURNS[JSC_N(((int64_t)(S.nq) * 2), 133)] = (int8_t)(uint8_t)(qx);
+        TURNS[JSC_N((((int64_t)(S.nq) * 2) + 1), 133)] = (int8_t)(uint8_t)(qy);
+        S.nq++;
+    }
+}
+
+/* step, games/scarf-trick/game.js:171 */
 static void step(void)
 {
-    if ((S.qx != 0) || (S.qy != 0)) {
+    if (S.nq > 0) {
+        S.dx = TURNS[0];
+        S.dy = TURNS[1];
+        TURNS[0] = (int8_t)(uint8_t)(TURNS[2]);
+        TURNS[1] = (int8_t)(uint8_t)(TURNS[3]);
+        S.nq--;
+        S.qx = 0;
+        S.qy = 0;
+    } else if ((S.qx != 0) || (S.qy != 0)) {
         S.dx = S.qx;
         S.dy = S.qy;
         S.qx = 0;
@@ -420,24 +478,24 @@ static void step(void)
         S.grow--;
     } else {
         int32_t tail = (((S.head - S.len) + 1) & 1023);
-        GRID[JSC_N((((int64_t)(SY[tail]) * 38) + SX[tail]), 171)] = (uint8_t)(0);
+        GRID[JSC_N((((int64_t)(SY[tail]) * 38) + SX[tail]), 181)] = (uint8_t)(0);
         S.len--;
     }
-    if (GRID[JSC_N((((int64_t)ny * 38) + nx), 174)] != 0) {
+    if (GRID[JSC_N((((int64_t)ny * 38) + nx), 184)] != 0) {
         knot();
         return;
     }
     S.head = ((S.head + 1) & 1023);
     SX[S.head] = (uint8_t)(nx);
     SY[S.head] = (uint8_t)(ny);
-    GRID[JSC_N((((int64_t)ny * 38) + nx), 176)] = (uint8_t)(1);
+    GRID[JSC_N((((int64_t)ny * 38) + nx), 186)] = (uint8_t)(1);
     S.len++;
     if ((nx == S.starX) && (ny == S.starY)) {
         eat();
     }
 }
 
-/* drawStage, games/scarf-trick/game.js:207 */
+/* drawStage, games/scarf-trick/game.js:226 */
 static void drawStage(void)
 {
     con_clear(jc, 32);
@@ -465,18 +523,18 @@ static void drawStage(void)
     con_text_r(jc, jsc_fmt("BEST %d", (int)(S.best)), 312, 4, 44, 1);
 }
 
-/* drawCard, games/scarf-trick/game.js:232 */
+/* drawCard, games/scarf-trick/game.js:257 */
 static void drawCard(int32_t lines)
 {
     con_rect(jc, 36, 72, 248, JSC_I32((26 + ((int64_t)lines * 12))), 32);
     con_frame(jc, 36, 72, 248, JSC_I32((26 + ((int64_t)lines * 12))), 37);
 }
 
-/* drawShow, games/scarf-trick/game.js:220 */
+/* drawShow, games/scarf-trick/game.js:239 */
 static void drawShow(void)
 {
-    int32_t hx = JSC_N((8 + ((int64_t)(S.hatX) * 8)), 221);
-    int32_t hy = JSC_N((24 + ((int64_t)(S.hatY) * 8)), 221);
+    int32_t hx = JSC_N((8 + ((int64_t)(S.hatX) * 8)), 240);
+    int32_t hy = JSC_N((24 + ((int64_t)(S.hatY) * 8)), 240);
     con_blit(jc, (const con_sprite_t *)((&SCARF_TRICK_ASSETS.star)), JSC_I32((8 + ((int64_t)(S.starX) * 8))), JSC_I32((24 + ((int64_t)(S.starY) * 8))), 0, NULL);
     if ((S.pot > 0) && ((S.t & 16) != 0)) {
         con_frame(jc, (hx - 3), (hy - 2), 14, 12, 37);
@@ -490,15 +548,25 @@ static void drawShow(void)
         con_blit(jc, (const con_sprite_t *)((&SCARF_TRICK_ASSETS.silks[(((i - 1) >> 1) % 6)])), JSC_I32((8 + ((int64_t)(SX[k]) * 8))), JSC_I32((24 + ((int64_t)(SY[k]) * 8))), 0, NULL);
     }
     con_blit(jc, (const con_sprite_t *)((&SCARF_TRICK_ASSETS.rabbit)), JSC_I32((8 + ((int64_t)(SX[S.head]) * 8))), JSC_I32((24 + ((int64_t)(SY[S.head]) * 8))), (S.dx < 0), NULL);
+    if (S.sparkT > 0) {
+        int32_t r = (14 - S.sparkT);
+        con_hline(jc, ((S.sparkX - r) - 2), S.sparkY, 3, 37);
+        con_hline(jc, (S.sparkX + r), S.sparkY, 3, 37);
+        con_vline(jc, S.sparkX, ((S.sparkY - r) - 2), 3, 37);
+        con_vline(jc, S.sparkX, (S.sparkY + r), 3, 37);
+    }
+    if (S.popT > 0) {
+        con_text_c(jc, jsc_fmt("+%d", (int)(S.popN)), S.popX, ((S.popY - 12) - ((48 - S.popT) >> 2)), ((((S.popT & 4) != 0) || (S.popT > 16)) ? 37 : 39), 1);
+    }
 }
 
-/* free, games/scarf-trick/game.js:106 */
+/* free, games/scarf-trick/game.js:107 */
 static int32_t free_(int32_t x_2, int32_t y_2)
 {
-    return (((GRID[JSC_N((((int64_t)y_2 * 38) + x_2), 107)] == 0) && !(((x_2 == S.hatX) && (y_2 == S.hatY)))) && !(((x_2 == S.starX) && (y_2 == S.starY))));
+    return (((GRID[JSC_N((((int64_t)y_2 * 38) + x_2), 108)] == 0) && !(((x_2 == S.hatX) && (y_2 == S.hatY)))) && !(((x_2 == S.starX) && (y_2 == S.starY))));
 }
 
-/* knot, games/scarf-trick/game.js:136 */
+/* knot, games/scarf-trick/game.js:143 */
 static void knot(void)
 {
     S.lives--;
@@ -509,7 +577,7 @@ static void knot(void)
     snd_seq(jsc_rows1, 4);
 }
 
-/* bank, games/scarf-trick/game.js:149 */
+/* bank, games/scarf-trick/game.js:156 */
 static void bank(void)
 {
     int32_t x = S.hatX;
@@ -517,21 +585,28 @@ static void bank(void)
     if (S.pot > 0) {
         S.banks++;
         snd_seq(jsc_rows2, 4);
+        S.popN = S.pot;
+        S.popT = 48;
+        S.popX = fx_clamp(JSC_I32(((8 + ((int64_t)x * 8)) + 4)), 28, 292);
+        S.popY = fx_clamp(JSC_I32((24 + ((int64_t)y * 8))), 40, 232);
     }
     S.score = (S.score + S.pot);
     scarfAt(x, y);
     placeHat();
 }
 
-/* eat, games/scarf-trick/game.js:156 */
+/* eat, games/scarf-trick/game.js:163 */
 static void eat(void)
 {
     S.stars++;
     S.row++;
-    S.pot = JSC_N((S.pot + ((int64_t)10 * S.row)), 157);
+    S.pot = JSC_N((S.pot + ((int64_t)10 * S.row)), 164);
     S.grow = (S.grow + 2);
     S.rate = fx_clamp((8 - (S.stars >> 2)), 3, 8);
     snd_note(0, JSC_I32((520 + ((int64_t)40 * fx_clamp(S.row, 0, 12)))), 5, 130, 1);
+    S.sparkT = 12;
+    S.sparkX = JSC_N(((8 + ((int64_t)(S.starX) * 8)) + 4), 167);
+    S.sparkY = JSC_N(((24 + ((int64_t)(S.starY) * 8)) + 4), 167);
     placeStar();
 }
 
@@ -546,10 +621,11 @@ static void jsc_init(con_t *c)
 {
     jc = c;
     jsc_module_init();
-    S = (struct stg_S){ .mode = 0, .t = 0, .score = 0, .pot = 0, .best = 0, .lives = 3, .stars = 0, .row = 0, .banks = 0, .len = 0, .head = 0, .grow = 0, .dx = 1, .dy = 0, .qx = 0, .qy = 0, .rate = 8, .stepT = 8, .wait = 0, .starX = (-1), .starY = (-1), .hatX = (-1), .hatY = (-1) };
+    S = (struct stg_S){ .mode = 0, .t = 0, .score = 0, .pot = 0, .best = 0, .lives = 3, .stars = 0, .row = 0, .banks = 0, .len = 0, .head = 0, .grow = 0, .dx = 1, .dy = 0, .qx = 0, .qy = 0, .nq = 0, .rate = 8, .stepT = 8, .wait = 0, .starX = (-1), .starY = (-1), .hatX = (-1), .hatY = (-1), .popT = 0, .popN = 0, .popX = 0, .popY = 0, .sparkT = 0, .sparkX = 0, .sparkY = 0 };
     memset(SX, 0, sizeof SX);
     memset(SY, 0, sizeof SY);
     memset(GRID, 0, sizeof GRID);
+    memset(TURNS, 0, sizeof TURNS);
     memset(DIG, 0, sizeof DIG);
     SAVE = jsc_save_read(jc);
     if ((SAVE[0] != 83) || (SAVE[1] != 84)) {
@@ -579,8 +655,8 @@ static int jsc_digest(con_t *c, int32_t *out)
 {
     jc = c;
     const int32_t *d = stateDigest();
-    memcpy(out, d, 20 * sizeof(int32_t));
-    return 20;
+    memcpy(out, d, 22 * sizeof(int32_t));
+    return 22;
 }
 
 int scarf_trick_stats(const char *const **names, int32_t *out)
