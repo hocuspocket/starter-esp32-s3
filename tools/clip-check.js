@@ -115,6 +115,21 @@ for (const name of ["16x9-gif", "9x16-gif"]) {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
-// 4. The run sampled the ticks the video and the GIF need, and no others.
+// 4. The credit beside a share picture fits above the address: whole when it can, the models'
+// names when it cannot, and never more lines than the room.
+{
+  const long = ["Claude Sonnet (Anthropic), in Claude Code, for Curtain Call, which it is built on", "Claude Opus (Anthropic), in Claude Code, for the chain bonus and the wall shapes"];
+  assert.deepStrictEqual(clip.sideCredit(["Claude Sonnet (Anthropic), in Claude Code"], 26, 7), ["MADE WITH CLAUDE SONNET", "(ANTHROPIC), IN CLAUDE", "CODE"], "a credit that fits is whole");
+  assert.deepStrictEqual(clip.sideCredit(long, 26, 7), ["MADE WITH CLAUDE SONNET,", "CLAUDE OPUS"], "a long credit names the models");
+  assert(clip.sideCredit(long, 26, 1).length <= 1, "never more lines than the room");
+  /* the card's own room beside a one-line title: 18 columns, 6 rows */
+  for (const g of JSON.parse(fs.readFileSync(path.join(__dirname, "..", "hocus.json"), "utf8")).carts) {
+    const cart = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "games", g, "cart.json"), "utf8"));
+    const lines = clip.sideCredit(cart.made_with, 18, 6);
+    assert(lines.length >= 1 && lines.length <= 6, g + ": its card credit fits");
+  }
+}
+
+// 5. The run sampled the ticks the video and the GIF need, and no others.
 assert.deepStrictEqual([...run.frames.keys()].filter((t) => (t - run.from) % 2 && (t - run.from) % 3), [], "only ticks the clips use");
 console.log("clip-check: " + id + ", GIFs read back and every game pixel matched, at 16:9 and 9:16; LZW round trips; the same GIF and poster bytes twice");
