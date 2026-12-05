@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/hocuspocket/starter-esp32-s3/compare/v0.3.0...v0.3.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* a long credit fits beside the share picture ([#6](https://github.com/hocuspocket/starter-esp32-s3/issues/6)) ([73c2ade](https://github.com/hocuspocket/starter-esp32-s3/commit/73c2ade5e78f5b61f3382c50b8c3b424f0f75cd20bc78339b54ecb2b16619470))
+
 ## [0.3.0](https://github.com/hocuspocket/starter-esp32-s3/compare/v0.2.0...v0.3.0) (2026-12-05)
 
 
