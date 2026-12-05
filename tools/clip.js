@@ -47,6 +47,17 @@ let FONT = null;
 function font() { return FONT || (FONT = Object.assign({}, SG.glyphs(), EXTRA)); }
 const textOf = (value) => (Array.isArray(value) ? value.join(", ") : String(value || "")).toUpperCase();
 
+/* The credit beside a share picture, in at most `rows` lines above the address. A credit
+   too long for that names only the models ("Claude Opus (Anthropic), in Claude Code, for
+   the walls" becomes "CLAUDE OPUS"); the game's page keeps the whole of it. */
+function sideCredit(made, cols, rows) {
+  const full = wrap("MADE WITH " + textOf(made), cols);
+  if (full.length <= rows) return full;
+  const names = [];
+  for (const m of [].concat(made || [])) { const n = String(m).split(/ \(|, /)[0]; if (!names.includes(n)) names.push(n); }
+  return wrap("MADE WITH " + textOf(names), cols).slice(0, Math.max(0, rows));
+}
+
 /* Lines of text no wider than `cols` letters, broken at spaces. */
 function wrap(text, cols) {
   const lines = [];
@@ -123,8 +134,9 @@ function playFrame(L, cart, frame, pal) {
     let y = L.gy;
     for (const l of wrap(textOf(cart.title), Math.floor(cols / 2))) { text(c, l, x, y, L.text * 2, 1); y += L.text * 2 * 10; }
     y += L.text * 6;
-    for (const l of wrap("MADE WITH " + textOf(cart.made_with), cols)) { text(c, l, x, y, L.text, 2); y += L.text * 10; }
-    text(c, "HOCUSPOCKET.COM", x, L.gy + H * s - L.text * 7, L.text, 2);
+    const foot = L.gy + H * s - L.text * 7;
+    for (const l of sideCredit(cart.made_with, cols, Math.floor((foot - L.text * 6 - y) / (L.text * 10)))) { text(c, l, x, y, L.text, 2); y += L.text * 10; }
+    text(c, "HOCUSPOCKET.COM", x, foot, L.text, 2);
   }
   return c;
 }
@@ -261,5 +273,5 @@ async function main(argv) {
   return 0;
 }
 
-module.exports = { LAYOUTS, lzw, gif, play, gifOf, poster, titleCard, playFrame, palette, toRGB, wrap, sha256 };
+module.exports = { LAYOUTS, lzw, gif, play, gifOf, poster, titleCard, playFrame, palette, toRGB, wrap, sideCredit, sha256 };
 if (require.main === module) main(process.argv.slice(2)).then((code) => process.exit(code), (e) => { console.error("clip: " + e.message); process.exit(1); });
