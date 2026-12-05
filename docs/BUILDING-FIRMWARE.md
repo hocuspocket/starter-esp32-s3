@@ -265,7 +265,7 @@ else in the repository is edited by hand (`docs/STANDARD.md`).
    `node tools/tape.js <id> "wait:60 start right:40 a"` writes one from a
    short script of presses. A game that takes skill has a player of its
    own, `games/<id>/bot.js`, and `node tools/tape.js <id> --bot` asks it
-   for the buttons: both games here have one. Then bless the golden
+   for the buttons: every game here has one. Then bless the golden
    with `node tools/replay.js <id> --write`.
 5. `npm test`, then `npm run firmware`.
 

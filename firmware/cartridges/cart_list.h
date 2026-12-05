@@ -3,7 +3,9 @@
 #define HOCUS_CART_LIST_H
 #include "scarf_trick.h"
 #include "curtain_call.h"
+#include "encore.h"
 #define HOCUS_CART_LIST \
     &SCARF_TRICK_CART, \
-    &CURTAIN_CALL_CART,
+    &CURTAIN_CALL_CART, \
+    &ENCORE_CART,
 #endif

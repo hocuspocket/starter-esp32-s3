@@ -1,0 +1,9 @@
+{
+  "id": "encore",
+  "title": "ENCORE",
+  "tagline": "Chain the silks, wall after wall",
+  "by": ["komsky"],
+  "made_with": ["Claude Sonnet (Anthropic), in Claude Code, for Curtain Call, which it is built on", "Claude Opus (Anthropic), in Claude Code, for the chain bonus and the wall shapes"],
+  "license": "MIT-0",
+  "console_spec": 1
+}

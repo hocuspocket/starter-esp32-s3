@@ -117,9 +117,11 @@ const CARTS = require("./carts.js").all().map((cfg) => {
     for (const round of [1, 2]) {
       if (!(await launch(p, cart))) break;
       await p.keyboard.press("Enter");                                     // Start: most cartridges open on a title card
-      const from = await tick(p), deadline = Date.now() + 15000;
-      let now = from;
-      while (now < from + 180 && Date.now() < deadline) { await p.waitForTimeout(200); now = await tick(p); }
+      // The status line names the game a moment before its tick counter starts again from 0, so a
+      // count that goes backwards is the game starting: count from there.
+      let from = await tick(p), now = from;
+      const deadline = Date.now() + 15000;
+      while (now < from + 180 && Date.now() < deadline) { await p.waitForTimeout(200); now = await tick(p); if (now < from) from = 0; }
       if (now < from + 180) errs.push(cart.title + " ran " + (now - from) + " ticks in 15 seconds, wanted 180");
       if (await audio(p)) errs.push("an <audio> element is in the document while " + cart.title + " runs");
       if (known) {
