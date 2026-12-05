@@ -27,6 +27,7 @@ static const char *TAG = "input";
 #define PROBE_TIMEOUT 20
 #define REG_IODIRA    0x00       /* IODIRA, IODIRB, IPOLA, IPOLB follow in sequential mode */
 #define REG_GPINTENA  0x04       /* GPINTENA/B, DEFVALA/B, INTCONA/B, IOCON follow */
+#define REG_DEFVALA   0x06       /* DEFVALA, DEFVALB: read only by the interrupt logic */
 #define REG_GPPUA     0x0C       /* GPPUA, GPPUB */
 #define REG_GPIOA     0x12       /* GPIOA, GPIOB */
 
@@ -66,6 +67,23 @@ static int mcp_setup(void)
         && i2c_master_transmit(dev, irq, sizeof irq, MCP_TIMEOUT) == ESP_OK;
 }
 
+/* Whether what answers at the address is an MCP23017: a pattern written to
+   DEFVALA and DEFVALB reads back. Those two only matter once interrupts are
+   set up, which mcp_setup does next, so a real MCP23017 is left as it was.
+   A chip with no registers, such as a PCF8575 (often at 0x20 too), takes
+   the bytes as pin levels instead, and its pins read back as something else.
+   Treating that as a pad turned its low pins into buttons held down.
+   1: an MCP23017. 0: something else. -1: the bus failed, so ask again later. */
+static int mcp_identified(void)
+{
+    const uint8_t pattern[] = { REG_DEFVALA, 0xA5, 0x5A };
+    const uint8_t reg = REG_DEFVALA;
+    uint8_t back[2] = { 0, 0 };
+    if (i2c_master_transmit(dev, pattern, sizeof pattern, MCP_TIMEOUT) != ESP_OK) return -1;
+    if (i2c_master_transmit_receive(dev, &reg, 1, back, 2, MCP_TIMEOUT) != ESP_OK) return -1;
+    return back[0] == 0xA5 && back[1] == 0x5A;
+}
+
 /* The driver logs an error for every probe nobody answers; looking for the
    expander once a second would fill the log with them. */
 static esp_err_t quiet_probe(uint16_t addr)
@@ -95,7 +113,19 @@ static void mcp_task(void *arg)
     int present = 0, warned = 0, scanned = 0;
     for (;;) {
         if (!present) {
-            if (quiet_probe(CONFIG_HOCUS_MCP23017_ADDR) == ESP_OK && mcp_setup()) {
+            const int answers = quiet_probe(CONFIG_HOCUS_MCP23017_ADDR) == ESP_OK;
+            const int which = answers ? mcp_identified() : -1;
+            if (which == 0) {
+                /* Something else lives there. Put its pins back high, as a PCF8575
+                   starts, and leave it alone: no button pad until the next boot. */
+                const uint8_t high[] = { 0xFF, 0xFF };
+                i2c_master_transmit(dev, high, sizeof high, MCP_TIMEOUT);
+                mcp_mask = 0;
+                ESP_LOGW(TAG, "a device at 0x%02x answers but is not an MCP23017 (a PCF8575 looks like this): "
+                         "no button pad. Play with a Bluetooth keyboard or tools/serial-pad.py", CONFIG_HOCUS_MCP23017_ADDR);
+                vTaskDelete(NULL);
+            }
+            if (which == 1 && mcp_setup()) {
                 present = 1;
                 mcp_present = 1;
                 warned = 0;
