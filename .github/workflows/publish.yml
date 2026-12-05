@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    # The starter has no Pages site of its own; every fork publishes.
+    if: github.repository != 'hocuspocket/starter-esp32-s3'
     permissions:
       contents: read # Check out this fork.
       pages: write # Deploy the built site to Pages.
