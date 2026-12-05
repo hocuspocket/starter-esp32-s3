@@ -12,7 +12,7 @@ In it:
 
 A game is written once. The same `game.js` runs in the browser and, compiled, on the console, and a recording of the same button presses gives the same frames on both. The tests hold every game to that.
 
-**Status: early.** The emulator runs and the tests pass. The firmware builds for both boards, and this tree has not been flashed to one yet. There is no portal to share a game on yet.
+**Status: early.** The emulator runs and the tests pass. The firmware builds for both boards. This tree was first flashed to an ES3N28P on 5 December 2026, and its menu, Scarf Trick's title and Scarf Trick's whole tape matched the emulator there (`docs/BUILDING-FIRMWARE.md`). The DevKitC has not run it yet. There is no portal to share a game on yet.
 
 ## The console
 
