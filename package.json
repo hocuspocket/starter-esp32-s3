@@ -31,7 +31,7 @@
     "build-site": "node tools/build-site.js"
   },
   "dependencies": {
-    "acorn": "^8.14.0"
+    "acorn": "^8.19.2"
   },
   "devDependencies": {
     "playwright": "^1.66.1"
